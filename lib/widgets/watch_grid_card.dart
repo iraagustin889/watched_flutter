@@ -8,6 +8,7 @@ class WatchGridCard extends StatelessWidget {
   const WatchGridCard({
     super.key,
     required this.item,
+    required this.onTap,
     required this.onEdit,
     required this.onToggleFavorite,
     required this.onIncrementEpisode,
@@ -15,6 +16,7 @@ class WatchGridCard extends StatelessWidget {
   });
 
   final WatchItem item;
+  final VoidCallback onTap;
   final VoidCallback onEdit;
   final VoidCallback onToggleFavorite;
   final VoidCallback onIncrementEpisode;
@@ -92,7 +94,7 @@ class WatchGridCard extends StatelessWidget {
             child: Material(
               color: Colors.transparent,
               child: InkWell(
-                onTap: onEdit,
+                onTap: onTap,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
                   child: Column(
@@ -311,7 +313,7 @@ class WatchGridCard extends StatelessWidget {
         Positioned.fill(
           child: Material(
             color: Colors.transparent,
-            child: InkWell(onTap: onEdit),
+            child: InkWell(onTap: onTap),
           ),
         ),
         if (item.rating > 0)

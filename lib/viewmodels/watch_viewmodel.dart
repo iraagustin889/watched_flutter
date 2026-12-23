@@ -64,6 +64,14 @@ class WatchViewModel extends ChangeNotifier {
     return count;
   }
 
+  /// Mencari item terbaru di memori berdasarkan id untuk halaman Detail.
+  WatchItem? findById(int id) {
+    for (final item in _items) {
+      if (item.id == id) return item;
+    }
+    return null;
+  }
+
   /// Kumpulan genre unik dari seluruh tontonan (diurutkan A-Z).
   /// Penggabungan memakai huruf kecil agar "horor" dan "Horor" tidak dobel.
   List<String> get availableGenres {
@@ -275,6 +283,40 @@ class WatchViewModel extends ChangeNotifier {
     if (item.id == null) return false;
     final updated = item.copyWith(
       isFavorite: !item.isFavorite,
+      updatedAt: DateTime.now(),
+    );
+    return updateItem(updated);
+  }
+
+  Future<bool> updateStatus(WatchItem item, String newStatus) async {
+    if (item.id == null || item.status == newStatus) return false;
+    final nextCompletedAt = newStatus == 'Selesai'
+        ? (item.completedAt ?? DateFormat('yyyy-MM-dd').format(DateTime.now()))
+        : item.completedAt;
+    final updated = item.copyWith(
+      status: newStatus,
+      completedAt: nextCompletedAt,
+      updatedAt: DateTime.now(),
+    );
+    return updateItem(updated);
+  }
+
+  Future<bool> updateCatatan(WatchItem item, String catatan) async {
+    if (item.id == null) return false;
+    final updated = item.copyWith(
+      catatan: catatan.trim(),
+      updatedAt: DateTime.now(),
+    );
+    return updateItem(updated);
+  }
+
+  Future<bool> updateCompletedAt(WatchItem item, String? completedAt) async {
+    if (item.id == null) return false;
+    final trimmed = completedAt?.trim();
+    final normalized = (trimmed == null || trimmed.isEmpty) ? null : trimmed;
+    final updated = item.copyWith(
+      completedAt: normalized,
+      clearCompletedAt: normalized == null,
       updatedAt: DateTime.now(),
     );
     return updateItem(updated);

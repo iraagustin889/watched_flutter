@@ -5,6 +5,7 @@ import '../models/watch_item.dart';
 import '../viewmodels/watch_viewmodel.dart';
 import '../widgets/watch_grid_card.dart';
 import 'add_watch_screen.dart';
+import 'watch_detail_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -32,6 +33,24 @@ class _HomeScreenState extends State<HomeScreen> {
     if (added == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Tontonan berhasil disimpan')),
+      );
+    }
+  }
+
+  Future<void> _openDetailScreen(WatchItem item) async {
+    final id = item.id;
+    if (id == null) return;
+
+    final result = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => WatchDetailScreen(itemId: id),
+      ),
+    );
+
+    if (result == 'deleted' && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('"${item.judul}" sudah dihapus')),
       );
     }
   }
@@ -501,6 +520,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     final item = items[index];
                     return WatchGridCard(
                       item: item,
+                      onTap: () => _openDetailScreen(item),
                       onEdit: () => _openEditScreen(item),
                       onToggleFavorite: () => _handleToggleFavorite(item),
                       onIncrementEpisode: () => _handleIncrementEpisode(item),
