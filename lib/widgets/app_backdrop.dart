@@ -2,8 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-/// Latar gradasi ambient dengan motif titik & kilau khas buku jurnal
-/// yang otomatis mengikuti palet warna aktif.
+/// Latar polos yang mengikuti palet warna aktif.
 class AppBackdrop extends StatelessWidget {
   const AppBackdrop({
     super.key,
@@ -14,137 +13,10 @@ class AppBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    final baseBg = theme.scaffoldBackgroundColor;
-
-    final topLeftBg = Color.alphaBlend(
-      colorScheme.primary.withValues(alpha: isDark ? 0.15 : 0.05),
-      baseBg,
+    return ColoredBox(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: SizedBox.expand(child: child),
     );
-    final bottomRightBg = Color.alphaBlend(
-      colorScheme.secondary.withValues(alpha: isDark ? 0.11 : 0.06),
-      baseBg,
-    );
-
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: RepaintBoundary(
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [topLeftBg, baseBg, bottomRightBg],
-                  ),
-                ),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: RadialGradient(
-                          center: const Alignment(0.95, -0.88),
-                          radius: 0.95,
-                          colors: [
-                            colorScheme.primary
-                                .withValues(alpha: isDark ? 0.36 : 0.16),
-                            Colors.transparent,
-                          ],
-                        ),
-                      ),
-                    ),
-                    
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: RadialGradient(
-                          center: const Alignment(-0.95, 0.92),
-                          radius: 0.85,
-                          colors: [
-                            colorScheme.secondary
-                                .withValues(alpha: isDark ? 0.26 : 0.16),
-                            Colors.transparent,
-                          ],
-                        ),
-                      ),
-                    ),
-                    CustomPaint(
-                      painter: _JournalPatternPainter(
-                        isDark: isDark,
-                        primaryColor: colorScheme.primary,
-                        secondaryColor: colorScheme.secondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-        child,
-      ],
-    );
-  }
-}
-
-class _JournalPatternPainter extends CustomPainter {
-  const _JournalPatternPainter({
-    required this.isDark,
-    required this.primaryColor,
-    required this.secondaryColor,
-  });
-
-  final bool isDark;
-  final Color primaryColor;
-  final Color secondaryColor;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const double spacing = 28;
-    final dotPaint = Paint()
-      ..color = primaryColor.withValues(alpha: isDark ? 0.22 : 0.22)
-      ..style = PaintingStyle.fill;
-
-    final sparkPaint = Paint()
-      ..color = secondaryColor.withValues(alpha: isDark ? 0.42 : 0.36)
-      ..strokeWidth = 1.5
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-
-    const double dotRadius = 1.5;
-    const double arm = 4.6;
-
-    var row = 0;
-    for (double y = 14; y < size.height; y += spacing) {
-      var col = 0;
-      for (double x = 14; x < size.width; x += spacing) {
-        final offsetX = row.isOdd ? spacing / 2 : 0.0;
-        final dx = x + offsetX;
-        if (dx > size.width) continue;
-
-        final isSparkle = (row * 7 + col * 11) % 23 == 0;
-        if (isSparkle) 
-        {
-          canvas.drawLine(Offset(dx - arm, y), Offset(dx + arm, y), sparkPaint);
-          canvas.drawLine(Offset(dx, y - arm), Offset(dx, y + arm), sparkPaint);
-        } else {
-          canvas.drawCircle(Offset(dx, y), dotRadius, dotPaint);
-        }
-        col++;
-      }
-      row++;
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _JournalPatternPainter oldDelegate) {
-    return oldDelegate.isDark != isDark ||
-        oldDelegate.primaryColor != primaryColor ||
-        oldDelegate.secondaryColor != secondaryColor;
   }
 }
 

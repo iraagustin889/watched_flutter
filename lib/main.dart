@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import 'screens/home_screen.dart';
 import 'viewmodels/watch_viewmodel.dart';
+import 'widgets/fresh_palettes.dart';
 
 class AppPaletteSpec {
   const AppPaletteSpec({
@@ -54,7 +55,8 @@ class AppPaletteSpec {
   final Color darkOnSurface;
   final Color darkOnSurfaceVariant;
 
-  static const List<AppPaletteSpec> presets = [
+   static final List<AppPaletteSpec> presets = freshPalettes;
+  static const List<AppPaletteSpec> presetsLama = [
     AppPaletteSpec(
       name: 'Biru Laut',
       subtitle: 'Biru samudra cerah & aksen koral',
@@ -390,6 +392,19 @@ class MyApp extends StatelessWidget {
             theme: _buildLightTheme(palette),
             darkTheme: _buildDarkTheme(palette),
             home: const HomeScreen(),
+            builder: (context, child) {
+              final tema = Theme.of(context);
+              final gelap = tema.brightness == Brightness.dark;
+              return AnnotatedRegion<SystemUiOverlayStyle>(
+                value: SystemUiOverlayStyle(
+                  systemNavigationBarColor: tema.scaffoldBackgroundColor,
+                  systemNavigationBarContrastEnforced: false,
+                  systemNavigationBarIconBrightness:
+                      gelap ? Brightness.light : Brightness.dark,
+                ),
+                child: child!,
+              );
+            },
           );
         },
       ),

@@ -1,7 +1,10 @@
+﻿import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../banner_lagi_ditonton.dart';
 import '../main.dart';
 import '../models/watch_item.dart';
 import '../viewmodels/watch_viewmodel.dart';
@@ -207,6 +210,32 @@ class _HomeScreenState extends State<HomeScreen> {
     context.read<WatchViewModel>().resetAll();
   }
 
+  /// Serial berstatus 'Sedang Ditonton' yang paling terakhir diubah.
+  Widget? _buildBanner(WatchViewModel viewModel) {
+    if (viewModel.hasActiveSearchOrFilter) return null;
+
+    WatchItem? item;
+    for (final i in viewModel.items) {
+      if (i.status != 'Sedang Ditonton' || !i.isSerial) continue;
+      if ((i.epsTotal ?? 0) <= 0) continue;
+      if (item == null || i.updatedAt.isAfter(item.updatedAt)) item = i;
+    }
+    if (item == null) return null;
+
+    final terpilih = item;
+    final path = terpilih.posterPath;
+
+    return BannerLagiDitonton(
+      judul: terpilih.judul,
+      ditonton: terpilih.epsSekarang ?? 0,
+      total: terpilih.epsTotal!,
+      poster: path != null && File(path).existsSync()
+          ? FileImage(File(path))
+          : null,
+      onTap: () => _openDetailScreen(terpilih),
+    );
+  }
+
   String _appBarTitle() {
     return switch (_selectedIndex) {
       1 => 'Favorit',
@@ -261,7 +290,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Text(
                 _appBarTitle(),
                 key: ValueKey<int>(_selectedIndex),
-                style: const TextStyle(fontWeight: FontWeight.w800),
+               style: const TextStyle(fontFamily: 'serif', fontSize: 28, fontWeight: FontWeight.w700, fontStyle: FontStyle.italic),
               ),
             ),
             actions: [
@@ -608,6 +637,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       isTablet: isTablet,
                       topPadding: 2,
                       heroPrefix: 'home',
+                      header: _buildBanner(viewModel),
                     ),
                   ),
           ),
@@ -621,6 +651,7 @@ class _HomeScreenState extends State<HomeScreen> {
     required bool isTablet,
     required double topPadding,
     required String heroPrefix,
+    Widget? header,
   }) {
     return LayoutBuilder(
       builder: (context, gridConstraints) {
@@ -643,6 +674,7 @@ class _HomeScreenState extends State<HomeScreen> {
         return CustomScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           slivers: [
+            if (header != null) SliverToBoxAdapter(child: header),
             SliverPadding(
               padding: EdgeInsets.fromLTRB(hPadding, topPadding, hPadding, 96),
               sliver: SliverGrid(
