@@ -14,7 +14,14 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  final _searchController = TextEditingController();
   int _selectedIndex = 0;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   Future<void> _openAddScreen() async {
     final added = await Navigator.push<bool>(
@@ -42,6 +49,17 @@ class _HomeScreenState extends State<HomeScreen> {
         const SnackBar(content: Text('Perubahan berhasil disimpan')),
       );
     }
+  }
+
+  Future<void> _openFilterSheet() {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      constraints: const BoxConstraints(maxWidth: 600),
+      builder: (_) => const _FilterSortSheet(),
+    );
   }
 
   Future<void> _handleToggleFavorite(WatchItem item) async {
@@ -119,12 +137,27 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _resetSearchAndFilters() {
+    _searchController.clear();
+    context.read<WatchViewModel>().resetAll();
+  }
+
   String _appBarTitle() {
     return switch (_selectedIndex) {
       1 => 'Favorit',
       2 => 'Rekap',
       _ => 'Watched',
     };
+  }
+
+  String _appBarCountText(WatchViewModel viewModel) {
+    if (_selectedIndex == 1) {
+      return '${viewModel.favoriteItems.length} favorit';
+    }
+    if (viewModel.hasActiveSearchOrFilter) {
+      return '${viewModel.filteredItems.length}/${viewModel.items.length} judul';
+    }
+    return '${viewModel.items.length} judul';
   }
 
   @override
@@ -148,9 +181,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   padding: const EdgeInsets.only(right: 16),
                   child: Center(
                     child: Text(
-                      _selectedIndex == 1
-                          ? '${viewModel.favoriteItems.length} favorit'
-                          : '${viewModel.items.length} judul',
+                      _appBarCountText(viewModel),
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
                             color:
                                 Theme.of(context).colorScheme.onSurfaceVariant,
@@ -274,10 +305,49 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
-    final isFavoriteTab = _selectedIndex == 1;
-    final items = isFavoriteTab ? viewModel.favoriteItems : viewModel.items;
+    if (_selectedIndex == 1) {
+      final favorites = viewModel.favoriteItems;
+      if (favorites.isEmpty) {
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.favorite_border_rounded,
+                  size: 52,
+                  color: colorScheme.primary.withValues(alpha: 0.75),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'Belum ada tontonan favorit',
+                  style: Theme.of(context).textTheme.titleMedium,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Ketuk ikon hati di poster untuk menandai judul favoritmu.',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
+        );
+      }
 
-    if (items.isEmpty) {
+      return _buildWatchGrid(
+        items: favorites,
+        isTablet: isTablet,
+        topPadding: 8,
+      );
+    }
+
+    // Tab Beranda: cek apakah belum ada data sama sekali di database.
+    if (viewModel.items.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(32),
@@ -285,25 +355,19 @@ class _HomeScreenState extends State<HomeScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                isFavoriteTab
-                    ? Icons.favorite_border_rounded
-                    : Icons.video_library_outlined,
+                Icons.video_library_outlined,
                 size: 52,
                 color: colorScheme.primary.withValues(alpha: 0.75),
               ),
               const SizedBox(height: 14),
               Text(
-                isFavoriteTab
-                    ? 'Belum ada tontonan favorit'
-                    : 'Belum ada catatan tontonan',
+                'Belum ada catatan tontonan',
                 style: Theme.of(context).textTheme.titleMedium,
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 6),
               Text(
-                isFavoriteTab
-                    ? 'Ketuk ikon hati di poster untuk menandai judul favoritmu.'
-                    : 'Ketuk tombol Tambah untuk mulai nyatet film, drakor, anime, atau tontonan lainnya.',
+                'Ketuk tombol Tambah untuk mulai nyatet film, drakor, anime, atau tontonan lainnya.',
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),
@@ -315,6 +379,93 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
+    final hPadding = isTablet ? 20.0 : 12.0;
+    final filtered = viewModel.filteredItems;
+    final showActiveBar = viewModel.hasActiveFilters ||
+        viewModel.sortOption != WatchSortOption.terbaru;
+
+    return Column(
+      children: [
+        // Bar pencarian & filter tetap berada di luar kondisi hasil kosong
+        // supaya fokus keyboard tidak terputus saat hasil ketikan menjadi 0.
+        _SummaryStrip(
+          items: viewModel.items,
+          padding: EdgeInsets.fromLTRB(hPadding, 6, hPadding, 8),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(hPadding, 0, hPadding, 8),
+          child: _SearchAndFilterBar(
+            controller: _searchController,
+            hasQuery: viewModel.searchQuery.isNotEmpty,
+            activeFilterCount: viewModel.activeFilterCount,
+            hasCustomSort: viewModel.sortOption != WatchSortOption.terbaru,
+            onQueryChanged: (value) =>
+                context.read<WatchViewModel>().setSearchQuery(value),
+            onClearQuery: () {
+              _searchController.clear();
+              context.read<WatchViewModel>().setSearchQuery('');
+            },
+            onOpenFilter: _openFilterSheet,
+          ),
+        ),
+        if (showActiveBar)
+          _ActiveFilterBar(
+            viewModel: viewModel,
+            padding: EdgeInsets.fromLTRB(hPadding, 0, hPadding, 8),
+          ),
+        Expanded(
+          child: filtered.isEmpty
+              ? Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(28),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.search_off_rounded,
+                          size: 48,
+                          color: colorScheme.primary.withValues(alpha: 0.72),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Tidak ada tontonan yang cocok',
+                          style: Theme.of(context).textTheme.titleMedium,
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Coba ubah kata kunci pencarian atau longgarkan kombinasi filter.',
+                          style:
+                              Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 16),
+                        OutlinedButton.icon(
+                          onPressed: _resetSearchAndFilters,
+                          icon: const Icon(Icons.refresh_rounded, size: 18),
+                          label: const Text('Reset pencarian & filter'),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : _buildWatchGrid(
+                  items: filtered,
+                  isTablet: isTablet,
+                  topPadding: 2,
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildWatchGrid({
+    required List<WatchItem> items,
+    required bool isTablet,
+    required double topPadding,
+  }) {
     return LayoutBuilder(
       builder: (context, gridConstraints) {
         final width = gridConstraints.maxWidth;
@@ -334,21 +485,10 @@ class _HomeScreenState extends State<HomeScreen> {
         final cardHeight = posterHeight + infoHeight;
 
         return CustomScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           slivers: [
-            if (!isFavoriteTab)
-              SliverToBoxAdapter(
-                child: _SummaryStrip(
-                  items: viewModel.items,
-                  padding: EdgeInsets.fromLTRB(hPadding, 6, hPadding, 12),
-                ),
-              ),
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(
-                hPadding,
-                isFavoriteTab ? 8 : 0,
-                hPadding,
-                96,
-              ),
+              padding: EdgeInsets.fromLTRB(hPadding, topPadding, hPadding, 96),
               sliver: SliverGrid(
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: crossAxisCount,
@@ -407,6 +547,393 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _SearchAndFilterBar extends StatelessWidget {
+  const _SearchAndFilterBar({
+    required this.controller,
+    required this.hasQuery,
+    required this.activeFilterCount,
+    required this.hasCustomSort,
+    required this.onQueryChanged,
+    required this.onClearQuery,
+    required this.onOpenFilter,
+  });
+
+  final TextEditingController controller;
+  final bool hasQuery;
+  final int activeFilterCount;
+  final bool hasCustomSort;
+  final ValueChanged<String> onQueryChanged;
+  final VoidCallback onClearQuery;
+  final VoidCallback onOpenFilter;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final hasAnyActive = activeFilterCount > 0 || hasCustomSort;
+
+    final borderSide = BorderSide(
+      color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+    );
+
+    return Row(
+      children: [
+        Expanded(
+          child: TextField(
+            controller: controller,
+            textInputAction: TextInputAction.search,
+            onChanged: onQueryChanged,
+            decoration: InputDecoration(
+              hintText: 'Cari judul atau catatan...',
+              isDense: true,
+              filled: true,
+              fillColor: colorScheme.surface,
+              prefixIcon: const Icon(Icons.search_rounded, size: 20),
+              suffixIcon: hasQuery
+                  ? IconButton(
+                      tooltip: 'Hapus pencarian',
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                      onPressed: onClearQuery,
+                    )
+                  : null,
+              contentPadding: const EdgeInsets.symmetric(vertical: 12),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: borderSide,
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: borderSide,
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 48,
+          height: 48,
+          child: IconButton.filledTonal(
+            tooltip: 'Filter & Urutkan',
+            onPressed: onOpenFilter,
+            style: IconButton.styleFrom(
+              backgroundColor: hasAnyActive
+                  ? colorScheme.primary.withValues(alpha: 0.16)
+                  : colorScheme.surface,
+              foregroundColor: hasAnyActive
+                  ? colorScheme.primary
+                  : colorScheme.onSurfaceVariant,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: hasAnyActive
+                    ? BorderSide(
+                        color: colorScheme.primary.withValues(alpha: 0.5),
+                      )
+                    : borderSide,
+              ),
+            ),
+            icon: Badge(
+              isLabelVisible: activeFilterCount > 0,
+              label: Text('$activeFilterCount'),
+              child: const Icon(Icons.tune_rounded),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ActiveFilterBar extends StatelessWidget {
+  const _ActiveFilterBar({
+    required this.viewModel,
+    required this.padding,
+  });
+
+  final WatchViewModel viewModel;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final chips = <Widget>[];
+
+    if (viewModel.sortOption != WatchSortOption.terbaru) {
+      chips.add(
+        InputChip(
+          label: Text('Urut: ${viewModel.sortOption.label}'),
+          onDeleted: () => viewModel.setSortOption(WatchSortOption.terbaru),
+          visualDensity: VisualDensity.compact,
+        ),
+      );
+    }
+
+    if (viewModel.selectedMediaType != null) {
+      chips.add(
+        InputChip(
+          label: Text(viewModel.selectedMediaType == 'film' ? 'Film' : 'Serial'),
+          onDeleted: () => viewModel.setMediaTypeFilter(null),
+          visualDensity: VisualDensity.compact,
+        ),
+      );
+    }
+
+    if (viewModel.selectedStatus != null) {
+      chips.add(
+        InputChip(
+          label: Text(viewModel.selectedStatus!),
+          onDeleted: () => viewModel.setStatusFilter(null),
+          visualDensity: VisualDensity.compact,
+        ),
+      );
+    }
+
+    if (viewModel.selectedOrigin != null) {
+      chips.add(
+        InputChip(
+          label: Text(viewModel.selectedOrigin!),
+          onDeleted: () => viewModel.setOriginFilter(null),
+          visualDensity: VisualDensity.compact,
+        ),
+      );
+    }
+
+    for (final genre in viewModel.selectedGenres) {
+      chips.add(
+        InputChip(
+          label: Text(genre),
+          onDeleted: () => viewModel.toggleGenreFilter(genre),
+          visualDensity: VisualDensity.compact,
+        ),
+      );
+    }
+
+    return SizedBox(
+      width: double.infinity,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: padding,
+        child: Row(
+          children: [
+            ...chips.map(
+              (chip) => Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: chip,
+              ),
+            ),
+            TextButton(
+              onPressed: viewModel.resetFilters,
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+              ),
+              child: const Text('Reset'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FilterSortSheet extends StatelessWidget {
+  const _FilterSortSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final viewModel = context.watch<WatchViewModel>();
+    final genres = viewModel.availableGenres;
+    final canReset = viewModel.hasActiveFilters ||
+        viewModel.sortOption != WatchSortOption.terbaru;
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.82,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 12, 8),
+            child: Row(
+              children: [
+                Text(
+                  'Filter & Urutkan',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const Spacer(),
+                TextButton(
+                  onPressed: canReset ? viewModel.resetFilters : null,
+                  child: const Text('Reset'),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Urutkan',
+                    style: theme.textTheme.labelLarge,
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: WatchSortOption.values.map((option) {
+                      return ChoiceChip(
+                        label: Text(option.label),
+                        selected: viewModel.sortOption == option,
+                        onSelected: (_) => viewModel.setSortOption(option),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    'Jenis Tontonan',
+                    style: theme.textTheme.labelLarge,
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      ChoiceChip(
+                        label: const Text('Semua'),
+                        selected: viewModel.selectedMediaType == null,
+                        onSelected: (_) => viewModel.setMediaTypeFilter(null),
+                      ),
+                      ChoiceChip(
+                        label: const Text('Film'),
+                        selected: viewModel.selectedMediaType == 'film',
+                        onSelected: (_) =>
+                            viewModel.setMediaTypeFilter('film'),
+                      ),
+                      ChoiceChip(
+                        label: const Text('Serial'),
+                        selected: viewModel.selectedMediaType == 'serial',
+                        onSelected: (_) =>
+                            viewModel.setMediaTypeFilter('serial'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    'Status',
+                    style: theme.textTheme.labelLarge,
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      ChoiceChip(
+                        label: const Text('Semua'),
+                        selected: viewModel.selectedStatus == null,
+                        onSelected: (_) => viewModel.setStatusFilter(null),
+                      ),
+                      ...WatchItem.statuses.map((status) {
+                        return ChoiceChip(
+                          label: Text(status),
+                          selected: viewModel.selectedStatus == status,
+                          onSelected: (_) =>
+                              viewModel.setStatusFilter(status),
+                        );
+                      }),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    'Asal Tontonan',
+                    style: theme.textTheme.labelLarge,
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      ChoiceChip(
+                        label: const Text('Semua'),
+                        selected: viewModel.selectedOrigin == null,
+                        onSelected: (_) => viewModel.setOriginFilter(null),
+                      ),
+                      ...WatchItem.origins.map((origin) {
+                        return ChoiceChip(
+                          label: Text(origin),
+                          selected: viewModel.selectedOrigin == origin,
+                          onSelected: (_) =>
+                              viewModel.setOriginFilter(origin),
+                        );
+                      }),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    'Genre',
+                    style: theme.textTheme.labelLarge,
+                  ),
+                  const SizedBox(height: 4),
+                  if (genres.isEmpty)
+                    Text(
+                      'Belum ada genre yang tercatat di daftar tontonanmu.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    )
+                  else ...[
+                    Text(
+                      'Bisa pilih lebih dari satu (judul harus punya semua genre terpilih).',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: genres.map((genre) {
+                        return FilterChip(
+                          label: Text(genre),
+                          selected: viewModel.isGenreSelected(genre),
+                          onSelected: (_) =>
+                              viewModel.toggleGenreFilter(genre),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const Divider(height: 1),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+            child: SizedBox(
+              width: double.infinity,
+              height: 46,
+              child: FilledButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(
+                  'Tampilkan ${viewModel.filteredItems.length} Tontonan',
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -4,6 +4,16 @@ import 'package:intl/intl.dart';
 import '../models/watch_item.dart';
 import '../repositories/watch_repository.dart';
 
+enum WatchSortOption {
+  terbaru('Terbaru'),
+  rating('Rating Tertinggi'),
+  progres('Progres'),
+  judulAZ('A–Z');
+
+  const WatchSortOption(this.label);
+  final String label;
+}
+
 class WatchViewModel extends ChangeNotifier {
   WatchViewModel({WatchRepository? repository})
       : _repository = repository ?? WatchRepository();
@@ -14,11 +24,193 @@ class WatchViewModel extends ChangeNotifier {
   bool _isLoading = false;
   String? _errorMessage;
 
+  String _searchQuery = '';
+  String? _selectedMediaType;
+  String? _selectedStatus;
+  String? _selectedOrigin;
+  Set<String> _selectedGenres = {};
+  WatchSortOption _sortOption = WatchSortOption.terbaru;
+
   List<WatchItem> get items => List.unmodifiable(_items);
   List<WatchItem> get favoriteItems =>
       List.unmodifiable(_items.where((item) => item.isFavorite));
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
+
+  String get searchQuery => _searchQuery;
+  String? get selectedMediaType => _selectedMediaType;
+  String? get selectedStatus => _selectedStatus;
+  String? get selectedOrigin => _selectedOrigin;
+  Set<String> get selectedGenres => Set.unmodifiable(_selectedGenres);
+  WatchSortOption get sortOption => _sortOption;
+
+  bool get hasActiveFilters =>
+      _selectedMediaType != null ||
+      _selectedStatus != null ||
+      _selectedOrigin != null ||
+      _selectedGenres.isNotEmpty;
+
+  bool get hasActiveSearchOrFilter =>
+      _searchQuery.trim().isNotEmpty ||
+      hasActiveFilters ||
+      _sortOption != WatchSortOption.terbaru;
+
+  int get activeFilterCount {
+    var count = 0;
+    if (_selectedMediaType != null) count++;
+    if (_selectedStatus != null) count++;
+    if (_selectedOrigin != null) count++;
+    count += _selectedGenres.length;
+    return count;
+  }
+
+  /// Kumpulan genre unik dari seluruh tontonan (diurutkan A-Z).
+  /// Penggabungan memakai huruf kecil agar "horor" dan "Horor" tidak dobel.
+  List<String> get availableGenres {
+    final map = <String, String>{};
+    for (final item in _items) {
+      for (final genre in item.genreList) {
+        map.putIfAbsent(genre.toLowerCase(), () => genre);
+      }
+    }
+    final list = map.values.toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    return List.unmodifiable(list);
+  }
+
+  /// Daftar hasil pencarian, filter kombinasi, dan pengurutan untuk Beranda.
+  List<WatchItem> get filteredItems {
+    final query = _searchQuery.trim().toLowerCase();
+
+    final result = _items.where((item) {
+      if (query.isNotEmpty) {
+        final inTitle = item.judul.toLowerCase().contains(query);
+        final inNote = item.catatan.toLowerCase().contains(query);
+        if (!inTitle && !inNote) return false;
+      }
+
+      if (_selectedMediaType != null && item.mediaType != _selectedMediaType) {
+        return false;
+      }
+
+      if (_selectedStatus != null && item.status != _selectedStatus) {
+        return false;
+      }
+
+      if (_selectedOrigin != null && item.origin != _selectedOrigin) {
+        return false;
+      }
+
+      if (_selectedGenres.isNotEmpty) {
+        final itemGenresLower =
+            item.genreList.map((g) => g.toLowerCase()).toSet();
+        final matchesAllGenres = _selectedGenres.every(
+          (selected) => itemGenresLower.contains(selected.toLowerCase()),
+        );
+        if (!matchesAllGenres) return false;
+      }
+
+      return true;
+    }).toList();
+
+    result.sort((a, b) {
+      switch (_sortOption) {
+        case WatchSortOption.terbaru:
+          return b.updatedAt.compareTo(a.updatedAt);
+        case WatchSortOption.rating:
+          final byRating = b.rating.compareTo(a.rating);
+          if (byRating != 0) return byRating;
+          return b.updatedAt.compareTo(a.updatedAt);
+        case WatchSortOption.progres:
+          final byProgress = b.progressRatio.compareTo(a.progressRatio);
+          if (byProgress != 0) return byProgress;
+          final byEp = (b.epsSekarang ?? 0).compareTo(a.epsSekarang ?? 0);
+          if (byEp != 0) return byEp;
+          return b.updatedAt.compareTo(a.updatedAt);
+        case WatchSortOption.judulAZ:
+          return a.judul.toLowerCase().compareTo(b.judul.toLowerCase());
+      }
+    });
+
+    return List.unmodifiable(result);
+  }
+
+  bool isGenreSelected(String genre) {
+    final target = genre.toLowerCase();
+    return _selectedGenres.any((g) => g.toLowerCase() == target);
+  }
+
+  void setSearchQuery(String query) {
+    if (_searchQuery == query) return;
+    _searchQuery = query;
+    notifyListeners();
+  }
+
+  void setMediaTypeFilter(String? value) {
+    if (_selectedMediaType == value) return;
+    _selectedMediaType = value;
+    notifyListeners();
+  }
+
+  void setStatusFilter(String? value) {
+    if (_selectedStatus == value) return;
+    _selectedStatus = value;
+    notifyListeners();
+  }
+
+  void setOriginFilter(String? value) {
+    if (_selectedOrigin == value) return;
+    _selectedOrigin = value;
+    notifyListeners();
+  }
+
+  void toggleGenreFilter(String genre) {
+    final normalized = genre.trim();
+    if (normalized.isEmpty) return;
+
+    final existingMatch = _selectedGenres.cast<String?>().firstWhere(
+          (g) => g!.toLowerCase() == normalized.toLowerCase(),
+          orElse: () => null,
+        );
+
+    final next = Set<String>.from(_selectedGenres);
+    if (existingMatch != null) {
+      next.remove(existingMatch);
+    } else {
+      next.add(normalized);
+    }
+    _selectedGenres = next;
+    notifyListeners();
+  }
+
+  void setSortOption(WatchSortOption option) {
+    if (_sortOption == option) return;
+    _sortOption = option;
+    notifyListeners();
+  }
+
+  /// Mereset filter kombinasi & urutan (kata kunci pencarian tetap dipertahankan).
+  void resetFilters() {
+    if (!hasActiveFilters && _sortOption == WatchSortOption.terbaru) return;
+    _selectedMediaType = null;
+    _selectedStatus = null;
+    _selectedOrigin = null;
+    _selectedGenres = {};
+    _sortOption = WatchSortOption.terbaru;
+    notifyListeners();
+  }
+
+  /// Mereset kata kunci pencarian, semua filter, dan urutan.
+  void resetAll() {
+    if (!hasActiveSearchOrFilter) return;
+    _searchQuery = '';
+    _selectedMediaType = null;
+    _selectedStatus = null;
+    _selectedOrigin = null;
+    _selectedGenres = {};
+    _sortOption = WatchSortOption.terbaru;
+    notifyListeners();
+  }
 
   Future<void> loadItems() async {
     _isLoading = true;
