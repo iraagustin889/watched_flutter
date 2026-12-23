@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-/// Latar gradasi ambient dengan motif titik & kilau samar khas buku jurnal.
-/// Dibungkus RepaintBoundary supaya scroll grid dan animasi tetap ringan.
+/// Latar gradasi ambient dengan motif titik & kilau khas buku jurnal
+/// yang otomatis mengikuti palet warna aktif.
 class AppBackdrop extends StatelessWidget {
   const AppBackdrop({
     super.key,
@@ -14,7 +14,19 @@ class AppBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final baseBg = theme.scaffoldBackgroundColor;
+
+    final topLeftBg = Color.alphaBlend(
+      colorScheme.primary.withValues(alpha: isDark ? 0.15 : 0.05),
+      baseBg,
+    );
+    final bottomRightBg = Color.alphaBlend(
+      colorScheme.secondary.withValues(alpha: isDark ? 0.11 : 0.06),
+      baseBg,
+    );
 
     return Stack(
       children: [
@@ -26,64 +38,46 @@ class AppBackdrop extends StatelessWidget {
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: isDark
-                        ? const [
-                            Color(0xFF0A1929),
-                            Color(0xFF0F243A),
-                            Color(0xFF14304C),
-                          ]
-                        : const [
-                            Color(0xFFF6F2EA),
-                            Color(0xFFF1F1EC),
-                            Color(0xFFE7EFF3),
-                          ],
+                    colors: [topLeftBg, baseBg, bottomRightBg],
                   ),
                 ),
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    // Bias cahaya biru laut lembut di sudut kanan atas.
+
                     DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: RadialGradient(
                           center: const Alignment(0.95, -0.88),
                           radius: 0.95,
-                          colors: isDark
-                              ? [
-                                  const Color(0xFF2B6D94)
-                                      .withValues(alpha: 0.25),
-                                  Colors.transparent,
-                                ]
-                              : [
-                                  const Color(0xFFC8E0E9)
-                                      .withValues(alpha: 0.45),
-                                  Colors.transparent,
-                                ],
+                          colors: [
+                            colorScheme.primary
+                                .withValues(alpha: isDark ? 0.36 : 0.16),
+                            Colors.transparent,
+                          ],
                         ),
                       ),
                     ),
-                    // Bias cahaya hangat lembut di sudut kiri bawah.
+                    
                     DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: RadialGradient(
                           center: const Alignment(-0.95, 0.92),
                           radius: 0.85,
-                          colors: isDark
-                              ? [
-                                  const Color(0xFF1B4D70)
-                                      .withValues(alpha: 0.24),
-                                  Colors.transparent,
-                                ]
-                              : [
-                                  const Color(0xFFF0DFCE)
-                                      .withValues(alpha: 0.40),
-                                  Colors.transparent,
-                                ],
+                          colors: [
+                            colorScheme.secondary
+                                .withValues(alpha: isDark ? 0.26 : 0.16),
+                            Colors.transparent,
+                          ],
                         ),
                       ),
                     ),
                     CustomPaint(
-                      painter: _JournalPatternPainter(isDark: isDark),
+                      painter: _JournalPatternPainter(
+                        isDark: isDark,
+                        primaryColor: colorScheme.primary,
+                        secondaryColor: colorScheme.secondary,
+                      ),
                     ),
                   ],
                 ),
@@ -98,26 +92,31 @@ class AppBackdrop extends StatelessWidget {
 }
 
 class _JournalPatternPainter extends CustomPainter {
-  const _JournalPatternPainter({required this.isDark});
+  const _JournalPatternPainter({
+    required this.isDark,
+    required this.primaryColor,
+    required this.secondaryColor,
+  });
 
   final bool isDark;
+  final Color primaryColor;
+  final Color secondaryColor;
 
   @override
   void paint(Canvas canvas, Size size) {
     const double spacing = 28;
     final dotPaint = Paint()
-      ..color = isDark
-          ? const Color(0xFF8CC8EC).withValues(alpha: 0.07)
-          : const Color(0xFF275E73).withValues(alpha: 0.065)
+      ..color = primaryColor.withValues(alpha: isDark ? 0.22 : 0.22)
       ..style = PaintingStyle.fill;
 
     final sparkPaint = Paint()
-      ..color = isDark
-          ? const Color(0xFFA8D8F2).withValues(alpha: 0.09)
-          : const Color(0xFF275E73).withValues(alpha: 0.075)
-      ..strokeWidth = 1.1
+      ..color = secondaryColor.withValues(alpha: isDark ? 0.42 : 0.36)
+      ..strokeWidth = 1.5
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
+
+    const double dotRadius = 1.5;
+    const double arm = 4.6;
 
     var row = 0;
     for (double y = 14; y < size.height; y += spacing) {
@@ -128,12 +127,12 @@ class _JournalPatternPainter extends CustomPainter {
         if (dx > size.width) continue;
 
         final isSparkle = (row * 7 + col * 11) % 23 == 0;
-        if (isSparkle) {
-          const arm = 3.6;
+        if (isSparkle) 
+        {
           canvas.drawLine(Offset(dx - arm, y), Offset(dx + arm, y), sparkPaint);
           canvas.drawLine(Offset(dx, y - arm), Offset(dx, y + arm), sparkPaint);
         } else {
-          canvas.drawCircle(Offset(dx, y), 1.15, dotPaint);
+          canvas.drawCircle(Offset(dx, y), dotRadius, dotPaint);
         }
         col++;
       }
@@ -143,7 +142,9 @@ class _JournalPatternPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _JournalPatternPainter oldDelegate) {
-    return oldDelegate.isDark != isDark;
+    return oldDelegate.isDark != isDark ||
+        oldDelegate.primaryColor != primaryColor ||
+        oldDelegate.secondaryColor != secondaryColor;
   }
 }
 

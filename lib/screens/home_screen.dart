@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../main.dart';
 import '../models/watch_item.dart';
 import '../viewmodels/watch_viewmodel.dart';
 import '../widgets/app_backdrop.dart';
@@ -89,6 +90,18 @@ class _HomeScreenState extends State<HomeScreen> {
       showDragHandle: true,
       constraints: const BoxConstraints(maxWidth: 600),
       builder: (_) => const _FilterSortSheet(),
+    );
+  }
+
+  Future<void> _openPaletteSheet() {
+    HapticFeedback.selectionClick();
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      constraints: const BoxConstraints(maxWidth: 480),
+      builder: (_) => const _ThemePaletteSheet(),
     );
   }
 
@@ -237,16 +250,25 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Text(
                       _appBarCountText(viewModel),
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                            color:
-                                Theme.of(context).colorScheme.onSurfaceVariant,
+                            color: Theme.of(context)
+                                    .appBarTheme
+                                    .foregroundColor
+                                    ?.withValues(alpha: 0.90) ??
+                                Colors.white.withValues(alpha: 0.90),
+                            fontWeight: FontWeight.w600,
                           ),
                     ),
                   ),
                 ),
               IconButton(
+                tooltip: 'Pilih warna tema',
+                onPressed: _openPaletteSheet,
+                icon: const Icon(Icons.palette_outlined),
+              ),
+              IconButton(
                 tooltip: viewModel.isDarkMode
                     ? 'Ganti ke tema terang'
-                    : 'Ganti ke tema gelap biru laut',
+                    : 'Ganti ke tema gelap',
                 onPressed: () {
                   HapticFeedback.selectionClick();
                   context.read<WatchViewModel>().toggleTheme();
@@ -633,6 +655,181 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+class _ThemePaletteSheet extends StatelessWidget {
+  const _ThemePaletteSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final viewModel = context.watch<WatchViewModel>();
+    final isDark = viewModel.isDarkMode;
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.80,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Pilih Warna Tema',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                FilterChip(
+                  avatar: Icon(
+                    isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
+                    size: 16,
+                  ),
+                  label: Text(isDark ? 'Mode Gelap' : 'Mode Terang'),
+                  selected: isDark,
+                  onSelected: (_) {
+                    HapticFeedback.selectionClick();
+                    viewModel.toggleTheme();
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var i = 0; i < AppPaletteSpec.presets.length; i++) ...[
+                      _PaletteOptionTile(
+                        spec: AppPaletteSpec.presets[i],
+                        isDark: isDark,
+                        selected: viewModel.paletteIndex == i,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          viewModel.setPaletteIndex(i);
+                        },
+                      ),
+                      if (i < AppPaletteSpec.presets.length - 1)
+                        const SizedBox(height: 8),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Pilihan warna otomatis tersimpan di perangkat ini.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PaletteOptionTile extends StatelessWidget {
+  const _PaletteOptionTile({
+    required this.spec,
+    required this.isDark,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final AppPaletteSpec spec;
+  final bool isDark;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    final c1 = isDark ? spec.darkChrome : spec.lightChrome;
+    final c2 = isDark ? spec.darkBackground : spec.lightBackground;
+    final c3 = isDark ? spec.darkSecondary : spec.lightSecondary;
+
+    Widget dot(Color color) => Container(
+          width: 22,
+          height: 22,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: colorScheme.outlineVariant,
+              width: 1.2,
+            ),
+          ),
+        );
+
+    return Material(
+      color: selected
+          ? colorScheme.primary.withValues(alpha: 0.14)
+          : colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected
+                  ? colorScheme.primary
+                  : colorScheme.outlineVariant.withValues(alpha: 0.6),
+              width: selected ? 1.8 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              dot(c1),
+              const SizedBox(width: 6),
+              dot(c2),
+              const SizedBox(width: 6),
+              dot(c3),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      spec.name,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      spec.subtitle,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (selected)
+                Icon(
+                  Icons.check_circle_rounded,
+                  color: colorScheme.primary,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _SearchAndFilterBar extends StatelessWidget {
   const _SearchAndFilterBar({
     required this.controller,
@@ -658,7 +855,7 @@ class _SearchAndFilterBar extends StatelessWidget {
     final hasAnyActive = activeFilterCount > 0 || hasCustomSort;
 
     final borderSide = BorderSide(
-      color: colorScheme.outlineVariant.withValues(alpha: 0.65),
+      color: colorScheme.outlineVariant.withValues(alpha: 0.8),
     );
 
     return Row(
@@ -672,7 +869,7 @@ class _SearchAndFilterBar extends StatelessWidget {
               hintText: 'Cari judul atau catatan...',
               isDense: true,
               filled: true,
-              fillColor: colorScheme.surface.withValues(alpha: 0.94),
+              fillColor: colorScheme.surface,
               prefixIcon: const Icon(Icons.search_rounded, size: 20),
               suffixIcon: hasQuery
                   ? IconButton(
@@ -707,7 +904,7 @@ class _SearchAndFilterBar extends StatelessWidget {
             style: IconButton.styleFrom(
               backgroundColor: hasAnyActive
                   ? colorScheme.primary.withValues(alpha: 0.18)
-                  : colorScheme.surface.withValues(alpha: 0.94),
+                  : colorScheme.surface,
               foregroundColor: hasAnyActive
                   ? colorScheme.primary
                   : colorScheme.onSurfaceVariant,
@@ -1068,10 +1265,10 @@ class _StatPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
-        color: colorScheme.surface.withValues(alpha: 0.92),
+        color: colorScheme.surface,
         borderRadius: BorderRadius.circular(99),
         border: Border.all(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.65),
+          color: colorScheme.outlineVariant.withValues(alpha: 0.8),
         ),
       ),
       child: Row(

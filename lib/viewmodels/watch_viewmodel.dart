@@ -31,6 +31,7 @@ class WatchViewModel extends ChangeNotifier {
 
   // Tema default terang dan diatur manual dari dalam aplikasi.
   bool _isDarkMode = false;
+  int _paletteIndex = 0;
 
   String _searchQuery = '';
   String? _selectedMediaType;
@@ -45,6 +46,7 @@ class WatchViewModel extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
   bool get isDarkMode => _isDarkMode;
+  int get paletteIndex => _paletteIndex;
 
   String get searchQuery => _searchQuery;
   String? get selectedMediaType => _selectedMediaType;
@@ -78,33 +80,60 @@ class WatchViewModel extends ChangeNotifier {
     return File(p.join(dir.path, 'app_settings.json'));
   }
 
+  Future<void> _saveThemeSettings() async {
+    try {
+      final file = await _getSettingsFile();
+      await file.writeAsString(
+        jsonEncode({
+          'isDarkMode': _isDarkMode,
+          'paletteIndex': _paletteIndex,
+        }),
+      );
+    } catch (_) {
+      // Pilihan tema tetap berlaku selama sesi berjalan.
+    }
+  }
+
   Future<void> loadThemePreference() async {
     try {
       final file = await _getSettingsFile();
       if (!await file.exists()) return;
       final content = await file.readAsString();
       final data = jsonDecode(content);
-      if (data is Map<String, dynamic> && data['isDarkMode'] is bool) {
-        final saved = data['isDarkMode'] as bool;
-        if (saved != _isDarkMode) {
-          _isDarkMode = saved;
-          notifyListeners();
+      if (data is! Map<String, dynamic>) return;
+
+      var changed = false;
+      if (data['isDarkMode'] is bool && data['isDarkMode'] != _isDarkMode) {
+        _isDarkMode = data['isDarkMode'] as bool;
+        changed = true;
+      }
+      if (data['paletteIndex'] is int) {
+        // 0..4 sesuai jumlah preset di AppPaletteSpec.presets.
+        final idx = (data['paletteIndex'] as int).clamp(0, 4);
+        if (idx != _paletteIndex) {
+          _paletteIndex = idx;
+          changed = true;
         }
       }
+      if (changed) notifyListeners();
     } catch (_) {
-      // Tetap pakai tema terang bawaan jika file pengaturan belum ada / gagal dibaca.
+      // Tetap pakai tema bawaan jika file pengaturan belum ada / gagal dibaca.
     }
   }
 
   Future<void> toggleTheme() async {
     _isDarkMode = !_isDarkMode;
     notifyListeners();
-    try {
-      final file = await _getSettingsFile();
-      await file.writeAsString(jsonEncode({'isDarkMode': _isDarkMode}));
-    } catch (_) {
-      // Pilihan tema tetap berlaku selama sesi berjalan.
-    }
+    await _saveThemeSettings();
+  }
+
+  Future<void> setPaletteIndex(int index) async {
+    // 0..4 sesuai jumlah preset di AppPaletteSpec.presets.
+    final clamped = index.clamp(0, 4);
+    if (_paletteIndex == clamped) return;
+    _paletteIndex = clamped;
+    notifyListeners();
+    await _saveThemeSettings();
   }
 
   /// Mencari item terbaru di memori berdasarkan id untuk halaman Detail.
