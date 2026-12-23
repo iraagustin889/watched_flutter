@@ -10,7 +10,12 @@ import '../models/watch_item.dart';
 import '../viewmodels/watch_viewmodel.dart';
 
 class AddWatchScreen extends StatefulWidget {
-  const AddWatchScreen({super.key});
+  const AddWatchScreen({
+    super.key,
+    this.existingItem,
+  });
+
+  final WatchItem? existingItem;
 
   @override
   State<AddWatchScreen> createState() => _AddWatchScreenState();
@@ -33,11 +38,51 @@ class _AddWatchScreenState extends State<AddWatchScreen> {
   String _status = WatchItem.statuses.first;
   double _rating = 0.0;
   bool _isFavorite = false;
-  String? _pickedPosterPath;
+  String? _newPickedPosterPath;
+  bool _removeExistingPoster = false;
   DateTime? _completedAt;
   bool _isSaving = false;
 
+  bool get _isEditing => widget.existingItem != null;
   bool get _isFilm => _mediaType == 'film';
+
+  bool get _hasExistingPoster {
+    final path = widget.existingItem?.posterPath;
+    return path != null && path.trim().isNotEmpty;
+  }
+
+  /// Alamat poster yang sedang ditampilkan di kotak pratinjau form.
+  String? get _displayedPosterPath {
+    if (_newPickedPosterPath != null) return _newPickedPosterPath;
+    if (_removeExistingPoster) return null;
+    return widget.existingItem?.posterPath;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    final existing = widget.existingItem;
+    if (existing == null) return;
+
+    _judulController.text = existing.judul;
+    _genresController.text = existing.genres;
+    _durasiController.text = existing.durasiMenit?.toString() ?? '';
+    _seasonController.text = existing.season?.toString() ?? '';
+    _epsSekarangController.text = existing.epsSekarang?.toString() ?? '';
+    _epsTotalController.text = existing.epsTotal?.toString() ?? '';
+    _catatanController.text = existing.catatan;
+
+    _mediaType = existing.mediaType;
+    _origin = existing.origin;
+    _status = existing.status;
+    _rating = existing.rating.clamp(0.0, 10.0).toDouble();
+    _isFavorite = existing.isFavorite;
+
+    final rawDate = existing.completedAt;
+    if (rawDate != null && rawDate.trim().isNotEmpty) {
+      _completedAt = DateTime.tryParse(rawDate);
+    }
+  }
 
   @override
   void dispose() {
@@ -69,13 +114,25 @@ class _AddWatchScreenState extends State<AddWatchScreen> {
         imageQuality: 85,
       );
       if (picked == null || !mounted) return;
-      setState(() => _pickedPosterPath = picked.path);
+      setState(() {
+        _newPickedPosterPath = picked.path;
+        _removeExistingPoster = false;
+      });
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Gagal membuka galeri: $e')),
       );
     }
+  }
+
+  void _handleRemovePoster() {
+    setState(() {
+      _newPickedPosterPath = null;
+      if (_hasExistingPoster) {
+        _removeExistingPoster = true;
+      }
+    });
   }
 
   Future<void> _pickCompletedDate() async {
@@ -111,12 +168,16 @@ class _AddWatchScreenState extends State<AddWatchScreen> {
 
     setState(() => _isSaving = true);
 
+    final existing = widget.existingItem;
     final now = DateTime.now();
     final completedAtText = _completedAt == null
         ? null
         : DateFormat('yyyy-MM-dd').format(_completedAt!);
 
-    final newItem = WatchItem(
+    // Bangun WatchItem baru langsung supaya field yang tidak relevan
+    // (mis. episode saat diubah jadi film) ikut bersih menjadi null di memori.
+    final itemData = WatchItem(
+      id: existing?.id,
       judul: _judulController.text.trim(),
       mediaType: _mediaType,
       origin: _origin,
@@ -129,16 +190,27 @@ class _AddWatchScreenState extends State<AddWatchScreen> {
       rating: _rating,
       catatan: _catatanController.text.trim(),
       isFavorite: _isFavorite,
+      posterPath: existing?.posterPath,
       completedAt: completedAtText,
-      createdAt: now,
+      createdAt: existing?.createdAt ?? now,
       updatedAt: now,
     );
 
     final viewModel = context.read<WatchViewModel>();
-    final success = await viewModel.addItem(
-      newItem,
-      pickedPosterPath: _pickedPosterPath,
-    );
+    final bool success;
+
+    if (existing != null) {
+      success = await viewModel.updateItem(
+        itemData,
+        newPickedPosterPath: _newPickedPosterPath,
+        removePoster: _removeExistingPoster && _newPickedPosterPath == null,
+      );
+    } else {
+      success = await viewModel.addItem(
+        itemData,
+        pickedPosterPath: _newPickedPosterPath,
+      );
+    }
 
     if (!mounted) return;
 
@@ -163,7 +235,7 @@ class _AddWatchScreenState extends State<AddWatchScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Tambah Tontonan'),
+        title: Text(_isEditing ? 'Edit Tontonan' : 'Tambah Tontonan'),
       ),
       body: Form(
         key: _formKey,
@@ -387,7 +459,11 @@ class _AddWatchScreenState extends State<AddWatchScreen> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.check_rounded),
-                label: Text(_isSaving ? 'Menyimpan...' : 'Simpan Tontonan'),
+                label: Text(
+                  _isSaving
+                      ? 'Menyimpan...'
+                      : (_isEditing ? 'Simpan Perubahan' : 'Simpan Tontonan'),
+                ),
               ),
             ),
           ],
@@ -397,6 +473,11 @@ class _AddWatchScreenState extends State<AddWatchScreen> {
   }
 
   Widget _buildPosterSection(ColorScheme colorScheme) {
+    final displayedPath = _displayedPosterPath;
+    final canRestoreOldPoster = _hasExistingPoster &&
+        _removeExistingPoster &&
+        _newPickedPosterPath == null;
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -414,7 +495,7 @@ class _AddWatchScreenState extends State<AddWatchScreen> {
               ),
             ),
             clipBehavior: Clip.antiAlias,
-            child: _pickedPosterPath == null
+            child: displayedPath == null
                 ? Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -431,7 +512,7 @@ class _AddWatchScreenState extends State<AddWatchScreen> {
                     ],
                   )
                 : Image.file(
-                    File(_pickedPosterPath!),
+                    File(displayedPath),
                     fit: BoxFit.cover,
                     errorBuilder: (_, _, _) => const Center(
                       child: Icon(Icons.broken_image_outlined),
@@ -450,7 +531,9 @@ class _AddWatchScreenState extends State<AddWatchScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Gambar dari galeri otomatis disalin ke penyimpanan aplikasi, jadi aman walau aslinya dihapus.',
+                _isEditing
+                    ? 'Biarkan saja kalau tidak mau mengganti poster lama.'
+                    : 'Gambar dari galeri otomatis disalin ke penyimpanan aplikasi, jadi aman walau aslinya dihapus.',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),
@@ -463,12 +546,18 @@ class _AddWatchScreenState extends State<AddWatchScreen> {
                   OutlinedButton.icon(
                     onPressed: _pickPoster,
                     icon: const Icon(Icons.photo_library_outlined, size: 18),
-                    label: Text(_pickedPosterPath == null ? 'Pilih' : 'Ganti'),
+                    label: Text(displayedPath == null ? 'Pilih' : 'Ganti'),
                   ),
-                  if (_pickedPosterPath != null)
+                  if (displayedPath != null)
                     TextButton(
-                      onPressed: () => setState(() => _pickedPosterPath = null),
+                      onPressed: _handleRemovePoster,
                       child: const Text('Hapus'),
+                    ),
+                  if (canRestoreOldPoster)
+                    TextButton(
+                      onPressed: () =>
+                          setState(() => _removeExistingPoster = false),
+                      child: const Text('Pakai poster lama'),
                     ),
                 ],
               ),

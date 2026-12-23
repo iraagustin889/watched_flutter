@@ -29,6 +29,21 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<void> _openEditScreen(WatchItem item) async {
+    final updated = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AddWatchScreen(existingItem: item),
+      ),
+    );
+
+    if (updated == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Perubahan berhasil disimpan')),
+      );
+    }
+  }
+
   Future<void> _handleToggleFavorite(WatchItem item) async {
     final viewModel = context.read<WatchViewModel>();
     final ok = await viewModel.toggleFavorite(item);
@@ -346,6 +361,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     final item = items[index];
                     return WatchGridCard(
                       item: item,
+                      onEdit: () => _openEditScreen(item),
                       onToggleFavorite: () => _handleToggleFavorite(item),
                       onIncrementEpisode: () => _handleIncrementEpisode(item),
                       onDelete: () => _confirmDelete(item),
