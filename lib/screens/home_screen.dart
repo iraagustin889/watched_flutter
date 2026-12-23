@@ -5,6 +5,7 @@ import '../models/watch_item.dart';
 import '../viewmodels/watch_viewmodel.dart';
 import '../widgets/watch_grid_card.dart';
 import 'add_watch_screen.dart';
+import 'stats_screen.dart';
 import 'watch_detail_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -287,7 +288,7 @@ class _HomeScreenState extends State<HomeScreen> {
     required bool isTablet,
   }) {
     if (_selectedIndex == 2) {
-      return _buildStatsPlaceholder(context);
+      return const StatsScreen();
     }
 
     final colorScheme = Theme.of(context).colorScheme;
@@ -536,40 +537,7 @@ class _HomeScreenState extends State<HomeScreen> {
       },
     );
   }
-
-  Widget _buildStatsPlaceholder(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.bar_chart_rounded,
-              size: 56,
-              color: colorScheme.primary.withValues(alpha: 0.7),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              'Rekap & Statistik',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Grafik bulanan, perbandingan film vs serial, dan rekap tahun lama akan hadir di Iterasi 4.',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  
 }
 
 class _SearchAndFilterBar extends StatelessWidget {
