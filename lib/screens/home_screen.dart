@@ -6,6 +6,7 @@ import '../main.dart';
 import '../models/watch_item.dart';
 import '../viewmodels/watch_viewmodel.dart';
 import '../widgets/app_backdrop.dart';
+import '../widgets/backup_sheet.dart';
 import '../widgets/watch_grid_card.dart';
 import 'add_watch_screen.dart';
 import 'stats_screen.dart';
@@ -91,6 +92,27 @@ class _HomeScreenState extends State<HomeScreen> {
       constraints: const BoxConstraints(maxWidth: 600),
       builder: (_) => const _FilterSortSheet(),
     );
+  }
+
+  Future<void> _openBackupSheet() async {
+    HapticFeedback.selectionClick();
+    final message = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      constraints: const BoxConstraints(maxWidth: 560),
+      builder: (_) => const BackupSheet(),
+    );
+
+    if (message != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   Future<void> _openPaletteSheet() {
@@ -243,7 +265,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             actions: [
-              if (_selectedIndex != 2)
+              if (isTablet && _selectedIndex != 2)
                 Padding(
                   padding: const EdgeInsets.only(right: 4),
                   child: Center(
@@ -260,6 +282,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ),
+              IconButton(
+                tooltip: 'Backup & Restore JSON',
+                onPressed: _openBackupSheet,
+                icon: const Icon(Icons.backup_outlined),
+              ),
               IconButton(
                 tooltip: 'Pilih warna tema',
                 onPressed: _openPaletteSheet,
