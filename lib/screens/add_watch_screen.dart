@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 
 import '../models/watch_item.dart';
 import '../viewmodels/watch_viewmodel.dart';
+import '../widgets/app_backdrop.dart';
 
 class AddWatchScreen extends StatefulWidget {
   const AddWatchScreen({
@@ -96,10 +97,17 @@ class _AddWatchScreenState extends State<AddWatchScreen> {
     super.dispose();
   }
 
-  InputDecoration _fieldDecoration(String label, {String? hint}) {
+  InputDecoration _fieldDecoration(
+    BuildContext context,
+    String label, {
+    String? hint,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
     return InputDecoration(
       labelText: label,
       hintText: hint,
+      filled: true,
+      fillColor: colorScheme.surface.withValues(alpha: 0.92),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
       ),
@@ -237,236 +245,302 @@ class _AddWatchScreenState extends State<AddWatchScreen> {
       appBar: AppBar(
         title: Text(_isEditing ? 'Edit Tontonan' : 'Tambah Tontonan'),
       ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-          children: [
-            _buildPosterSection(colorScheme),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _judulController,
-              textCapitalization: TextCapitalization.words,
-              decoration: _fieldDecoration(
-                'Judul *',
-                hint: 'Mis. Pengabdi Setan / Moving',
-              ),
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Judul wajib diisi';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Jenis Tontonan',
-              style: Theme.of(context).textTheme.labelLarge,
-            ),
-            const SizedBox(height: 8),
-            SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(
-                  value: 'film',
-                  label: Text('Film'),
-                  icon: Icon(Icons.movie_outlined),
-                ),
-                ButtonSegment(
-                  value: 'serial',
-                  label: Text('Serial'),
-                  icon: Icon(Icons.tv_outlined),
-                ),
-              ],
-              selected: {_mediaType},
-              onSelectionChanged: (selection) {
-                setState(() => _mediaType = selection.first);
-              },
-            ),
-            const SizedBox(height: 16),
-            if (_isFilm)
+      body: AppBackdrop(
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+            children: [
+              _buildPosterSection(colorScheme),
+              const SizedBox(height: 16),
               TextFormField(
-                controller: _durasiController,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                controller: _judulController,
+                textCapitalization: TextCapitalization.words,
                 decoration: _fieldDecoration(
-                  'Durasi (menit)',
-                  hint: 'Mis. 118',
+                  context,
+                  'Judul *',
+                  hint: 'Mis. Pengabdi Setan / Moving',
                 ),
-              )
-            else
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Judul wajib diisi';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Jenis Tontonan',
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
+              const SizedBox(height: 8),
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(
+                    value: 'film',
+                    label: Text('Film'),
+                    icon: Icon(Icons.movie_outlined),
+                  ),
+                  ButtonSegment(
+                    value: 'serial',
+                    label: Text('Serial'),
+                    icon: Icon(Icons.tv_outlined),
+                  ),
+                ],
+                selected: {_mediaType},
+                onSelectionChanged: (selection) {
+                  HapticFeedback.selectionClick();
+                  setState(() => _mediaType = selection.first);
+                },
+              ),
+              const SizedBox(height: 16),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 240),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 220),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  layoutBuilder: (currentChild, previousChildren) {
+                    return Stack(
+                      alignment: Alignment.topCenter,
+                      children: [
+                        ...previousChildren,
+                        if (currentChild != null) currentChild,
+                      ],
+                    );
+                  },
+                  child: _isFilm
+                      ? KeyedSubtree(
+                          key: const ValueKey('mode-film'),
+                          child: TextFormField(
+                            controller: _durasiController,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                            ],
+                            decoration: _fieldDecoration(
+                              context,
+                              'Durasi (menit)',
+                              hint: 'Mis. 118',
+                            ),
+                          ),
+                        )
+                      : KeyedSubtree(
+                          key: const ValueKey('mode-serial'),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: TextFormField(
+                                  controller: _seasonController,
+                                  keyboardType: TextInputType.number,
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.digitsOnly,
+                                  ],
+                                  decoration: _fieldDecoration(
+                                    context,
+                                    'Season',
+                                    hint: '1',
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: TextFormField(
+                                  controller: _epsSekarangController,
+                                  keyboardType: TextInputType.number,
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.digitsOnly,
+                                  ],
+                                  decoration: _fieldDecoration(
+                                    context,
+                                    'Eps skrg',
+                                    hint: '0',
+                                  ),
+                                  validator: (_) {
+                                    final now = _parseOptionalInt(
+                                      _epsSekarangController,
+                                    );
+                                    final total = _parseOptionalInt(
+                                      _epsTotalController,
+                                    );
+                                    if (now != null &&
+                                        total != null &&
+                                        now > total) {
+                                      return '> total';
+                                    }
+                                    return null;
+                                  },
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: TextFormField(
+                                  controller: _epsTotalController,
+                                  keyboardType: TextInputType.number,
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.digitsOnly,
+                                  ],
+                                  decoration: _fieldDecoration(
+                                    context,
+                                    'Total eps',
+                                    hint: '16',
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Asal Tontonan',
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: WatchItem.origins.map((origin) {
+                  return ChoiceChip(
+                    label: Text(origin),
+                    selected: _origin == origin,
+                    onSelected: (_) {
+                      HapticFeedback.selectionClick();
+                      setState(() => _origin = origin);
+                    },
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _genresController,
+                decoration: _fieldDecoration(
+                  context,
+                  'Genre (pisahkan dengan koma)',
+                  hint: 'Mis. Horor, Thriller',
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Status',
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: WatchItem.statuses.map((status) {
+                  return ChoiceChip(
+                    label: Text(status),
+                    selected: _status == status,
+                    onSelected: (_) {
+                      HapticFeedback.selectionClick();
+                      setState(() => _status = status);
+                    },
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 16),
+              Card(
+                elevation: 0,
+                color: colorScheme.surface.withValues(alpha: 0.94),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(
+                    color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+                  ),
+                ),
+                child: ListTile(
+                  leading: const Icon(Icons.event_available_outlined),
+                  title: const Text('Tanggal Selesai'),
+                  subtitle: Text(dateLabel),
+                  onTap: _pickCompletedDate,
+                  trailing: _completedAt == null
+                      ? null
+                      : IconButton(
+                          tooltip: 'Hapus tanggal',
+                          icon: const Icon(Icons.close),
+                          onPressed: () => setState(() => _completedAt = null),
+                        ),
+                ),
+              ),
+              const SizedBox(height: 16),
               Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: _seasonController,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      decoration: _fieldDecoration('Season', hint: '1'),
-                    ),
+                  Text(
+                    'Rating',
+                    style: Theme.of(context).textTheme.labelLarge,
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _epsSekarangController,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      decoration: _fieldDecoration('Eps skrg', hint: '0'),
-                      validator: (_) {
-                        final now = _parseOptionalInt(_epsSekarangController);
-                        final total = _parseOptionalInt(_epsTotalController);
-                        if (now != null && total != null && now > total) {
-                          return '> total';
-                        }
-                        return null;
-                      },
-                    ),
+                  const Spacer(),
+                  Icon(
+                    Icons.star_rounded,
+                    size: 18,
+                    color: colorScheme.secondary,
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _epsTotalController,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      decoration: _fieldDecoration('Total eps', hint: '16'),
-                    ),
+                  const SizedBox(width: 4),
+                  Text(
+                    '${_rating.toStringAsFixed(1)} / 10',
+                    style: Theme.of(context).textTheme.titleSmall,
                   ),
                 ],
               ),
-            const SizedBox(height: 16),
-            Text(
-              'Asal Tontonan',
-              style: Theme.of(context).textTheme.labelLarge,
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: WatchItem.origins.map((origin) {
-                return ChoiceChip(
-                  label: Text(origin),
-                  selected: _origin == origin,
-                  onSelected: (_) => setState(() => _origin = origin),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _genresController,
-              decoration: _fieldDecoration(
-                'Genre (pisahkan dengan koma)',
-                hint: 'Mis. Horor, Thriller',
+              Slider(
+                value: _rating,
+                min: 0,
+                max: 10,
+                divisions: 20,
+                label: _rating.toStringAsFixed(1),
+                onChanged: (value) => setState(() => _rating = value),
               ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Status',
-              style: Theme.of(context).textTheme.labelLarge,
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: WatchItem.statuses.map((status) {
-                return ChoiceChip(
-                  label: Text(status),
-                  selected: _status == status,
-                  onSelected: (_) => setState(() => _status = status),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 16),
-            Card(
-              elevation: 0,
-              color: colorScheme.surface,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: BorderSide(
-                  color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Tandai sebagai favorit'),
+                secondary: Icon(
+                  _isFavorite ? Icons.favorite_rounded : Icons.favorite_border,
+                  color: _isFavorite ? const Color(0xFFFF8375) : null,
+                ),
+                value: _isFavorite,
+                onChanged: (value) => setState(() => _isFavorite = value),
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: _catatanController,
+                maxLines: 4,
+                minLines: 3,
+                decoration: _fieldDecoration(
+                  context,
+                  'Catatan / Review Singkat',
+                  hint:
+                      'Kesan pertama, adegan favorit, atau sinopsis singkat...',
                 ),
               ),
-              child: ListTile(
-                leading: const Icon(Icons.event_available_outlined),
-                title: const Text('Tanggal Selesai'),
-                subtitle: Text(dateLabel),
-                onTap: _pickCompletedDate,
-                trailing: _completedAt == null
-                    ? null
-                    : IconButton(
-                        tooltip: 'Hapus tanggal',
-                        icon: const Icon(Icons.close),
-                        onPressed: () => setState(() => _completedAt = null),
-                      ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Text(
-                  'Rating',
-                  style: Theme.of(context).textTheme.labelLarge,
-                ),
-                const Spacer(),
-                Icon(
-                  Icons.star_rounded,
-                  size: 18,
-                  color: colorScheme.secondary,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  '${_rating.toStringAsFixed(1)} / 10',
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-              ],
-            ),
-            Slider(
-              value: _rating,
-              min: 0,
-              max: 10,
-              divisions: 20,
-              label: _rating.toStringAsFixed(1),
-              onChanged: (value) => setState(() => _rating = value),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Tandai sebagai favorit'),
-              secondary: Icon(
-                _isFavorite ? Icons.favorite_rounded : Icons.favorite_border,
-                color: _isFavorite ? colorScheme.secondary : null,
-              ),
-              value: _isFavorite,
-              onChanged: (value) => setState(() => _isFavorite = value),
-            ),
-            const SizedBox(height: 8),
-            TextFormField(
-              controller: _catatanController,
-              maxLines: 4,
-              minLines: 3,
-              decoration: _fieldDecoration(
-                'Catatan / Review Singkat',
-                hint: 'Kesan pertama, adegan favorit, atau sinopsis singkat...',
-              ),
-            ),
-            const SizedBox(height: 24),
-            SizedBox(
-              height: 48,
-              child: FilledButton.icon(
-                onPressed: _isSaving ? null : _submit,
-                icon: _isSaving
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.check_rounded),
-                label: Text(
-                  _isSaving
-                      ? 'Menyimpan...'
-                      : (_isEditing ? 'Simpan Perubahan' : 'Simpan Tontonan'),
+              const SizedBox(height: 24),
+              SizedBox(
+                height: 48,
+                child: FilledButton.icon(
+                  onPressed: _isSaving ? null : _submit,
+                  icon: _isSaving
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.check_rounded),
+                  label: Text(
+                    _isSaving
+                        ? 'Menyimpan...'
+                        : (_isEditing
+                            ? 'Simpan Perubahan'
+                            : 'Simpan Tontonan'),
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -481,43 +555,45 @@ class _AddWatchScreenState extends State<AddWatchScreen> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        InkWell(
-          onTap: _pickPoster,
-          borderRadius: BorderRadius.circular(12),
-          child: Container(
-            width: 96,
-            height: 136,
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: colorScheme.outlineVariant.withValues(alpha: 0.8),
+        PressScale(
+          child: InkWell(
+            onTap: _pickPoster,
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              width: 96,
+              height: 136,
+              decoration: BoxDecoration(
+                color: colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: colorScheme.outlineVariant.withValues(alpha: 0.8),
+                ),
               ),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: displayedPath == null
-                ? Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.add_photo_alternate_outlined,
-                        size: 28,
-                        color: colorScheme.primary,
+              clipBehavior: Clip.antiAlias,
+              child: displayedPath == null
+                  ? Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.add_photo_alternate_outlined,
+                          size: 28,
+                          color: colorScheme.primary,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Poster',
+                          style: Theme.of(context).textTheme.labelSmall,
+                        ),
+                      ],
+                    )
+                  : Image.file(
+                      File(displayedPath),
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => const Center(
+                        child: Icon(Icons.broken_image_outlined),
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'Poster',
-                        style: Theme.of(context).textTheme.labelSmall,
-                      ),
-                    ],
-                  )
-                : Image.file(
-                    File(displayedPath),
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => const Center(
-                      child: Icon(Icons.broken_image_outlined),
                     ),
-                  ),
+            ),
           ),
         ),
         const SizedBox(width: 14),

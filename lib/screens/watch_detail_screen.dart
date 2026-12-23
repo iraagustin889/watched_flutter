@@ -1,20 +1,24 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../models/watch_item.dart';
 import '../viewmodels/watch_viewmodel.dart';
+import '../widgets/app_backdrop.dart';
 import 'add_watch_screen.dart';
 
 class WatchDetailScreen extends StatefulWidget {
   const WatchDetailScreen({
     super.key,
     required this.itemId,
+    this.heroTag,
   });
 
   final int itemId;
+  final String? heroTag;
 
   @override
   State<WatchDetailScreen> createState() => _WatchDetailScreenState();
@@ -69,7 +73,7 @@ class _WatchDetailScreenState extends State<WatchDetailScreen> {
     bool isDark,
   ) {
     return switch (status) {
-      'Selesai' => isDark ? const Color(0xFF7BC4A6) : const Color(0xFF337C63),
+      'Selesai' => isDark ? const Color(0xFFE6BD72) : const Color(0xFF9A6A16),
       'Sedang Ditonton' => colorScheme.primary,
       'Ditunda' => colorScheme.secondary,
       _ => colorScheme.onSurfaceVariant,
@@ -153,6 +157,7 @@ class _WatchDetailScreenState extends State<WatchDetailScreen> {
   }
 
   Future<void> _handleToggleFavorite(WatchItem item) async {
+    HapticFeedback.lightImpact();
     final viewModel = context.read<WatchViewModel>();
     final ok = await viewModel.toggleFavorite(item);
     if (!ok && mounted && viewModel.errorMessage != null) {
@@ -164,6 +169,7 @@ class _WatchDetailScreenState extends State<WatchDetailScreen> {
 
   Future<void> _handleStatusChange(WatchItem item, String newStatus) async {
     if (item.status == newStatus) return;
+    HapticFeedback.selectionClick();
     final viewModel = context.read<WatchViewModel>();
     final ok = await viewModel.updateStatus(item, newStatus);
     if (!mounted) return;
@@ -176,6 +182,7 @@ class _WatchDetailScreenState extends State<WatchDetailScreen> {
   }
 
   Future<void> _handleIncrementEpisode(WatchItem item) async {
+    HapticFeedback.selectionClick();
     final viewModel = context.read<WatchViewModel>();
     final updated = await viewModel.incrementEpisode(item);
     if (!mounted) return;
@@ -297,12 +304,14 @@ class _WatchDetailScreenState extends State<WatchDetailScreen> {
     if (item == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Detail Tontonan')),
-        body: const Center(
-          child: Padding(
-            padding: EdgeInsets.all(24),
-            child: Text(
-              'Data tontonan tidak ditemukan atau sudah dihapus.',
-              textAlign: TextAlign.center,
+        body: const AppBackdrop(
+          child: Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Text(
+                'Data tontonan tidak ditemukan atau sudah dihapus.',
+                textAlign: TextAlign.center,
+              ),
             ),
           ),
         ),
@@ -330,7 +339,7 @@ class _WatchDetailScreenState extends State<WatchDetailScreen> {
                     ? Icons.favorite_rounded
                     : Icons.favorite_border_rounded,
                 key: ValueKey<bool>(item.isFavorite),
-                color: item.isFavorite ? const Color(0xFFE06D5E) : null,
+                color: item.isFavorite ? const Color(0xFFFF8375) : null,
               ),
             ),
           ),
@@ -373,47 +382,49 @@ class _WatchDetailScreenState extends State<WatchDetailScreen> {
           ),
         ],
       ),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final isWide = constraints.maxWidth >= 600;
-          final horizontalPadding = constraints.maxWidth > 860
-              ? (constraints.maxWidth - 820) / 2
-              : (isWide ? 24.0 : 16.0);
+      body: AppBackdrop(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isWide = constraints.maxWidth >= 600;
+            final horizontalPadding = constraints.maxWidth > 860
+                ? (constraints.maxWidth - 820) / 2
+                : (isWide ? 24.0 : 16.0);
 
-          return ListView(
-            padding: EdgeInsets.fromLTRB(
-              horizontalPadding,
-              8,
-              horizontalPadding,
-              40,
-            ),
-            children: [
-              _buildHeader(context, item, isWide: isWide, accent: accent),
-              const SizedBox(height: 20),
-              if (!isWide) ...[
-                _buildStatusSection(context, item),
-                const SizedBox(height: 16),
-              ],
-              if (item.isSerial) ...[
-                _buildProgressCard(context, item, accent: accent),
+            return ListView(
+              padding: EdgeInsets.fromLTRB(
+                horizontalPadding,
+                10,
+                horizontalPadding,
+                40,
+              ),
+              children: [
+                _buildHeader(context, item, isWide: isWide, accent: accent),
+                const SizedBox(height: 20),
+                if (!isWide) ...[
+                  _buildStatusSection(context, item),
+                  const SizedBox(height: 16),
+                ],
+                if (item.isSerial) ...[
+                  _buildProgressCard(context, item, accent: accent),
+                  const SizedBox(height: 14),
+                ],
+                _buildDateCard(context, item),
                 const SizedBox(height: 14),
-              ],
-              _buildDateCard(context, item),
-              const SizedBox(height: 14),
-              _buildCatatanCard(context, item),
-              const SizedBox(height: 18),
-              Center(
-                child: Text(
-                  'Ditambahkan ${_formatDate(item.createdAt)} • Diperbarui ${_formatDate(item.updatedAt)}',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
+                _buildCatatanCard(context, item),
+                const SizedBox(height: 18),
+                Center(
+                  child: Text(
+                    'Ditambahkan ${_formatDate(item.createdAt)} • Diperbarui ${_formatDate(item.updatedAt)}',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
-              ),
-            ],
-          );
-        },
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -435,6 +446,7 @@ class _WatchDetailScreenState extends State<WatchDetailScreen> {
       children: [
         _DetailPoster(
           item: item,
+          heroTag: widget.heroTag,
           width: posterWidth,
           height: posterHeight,
         ),
@@ -470,7 +482,7 @@ class _WatchDetailScreenState extends State<WatchDetailScreen> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: accent.withValues(alpha: 0.14),
+                      color: accent.withValues(alpha: 0.16),
                       borderRadius: BorderRadius.circular(99),
                     ),
                     child: Text(
@@ -518,7 +530,7 @@ class _WatchDetailScreenState extends State<WatchDetailScreen> {
                       ),
                       decoration: BoxDecoration(
                         color: colorScheme.surfaceContainerHighest
-                            .withValues(alpha: 0.75),
+                            .withValues(alpha: 0.78),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
@@ -582,11 +594,11 @@ class _WatchDetailScreenState extends State<WatchDetailScreen> {
     return Card(
       margin: EdgeInsets.zero,
       elevation: 0,
-      color: colorScheme.surface,
+      color: colorScheme.surface.withValues(alpha: 0.96),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.55),
+          color: colorScheme.outlineVariant.withValues(alpha: 0.6),
         ),
       ),
       child: Padding(
@@ -630,7 +642,7 @@ class _WatchDetailScreenState extends State<WatchDetailScreen> {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: accent.withValues(alpha: 0.14),
+                      color: accent.withValues(alpha: 0.16),
                       borderRadius: BorderRadius.circular(99),
                     ),
                     child: Text(
@@ -675,12 +687,12 @@ class _WatchDetailScreenState extends State<WatchDetailScreen> {
     return Card(
       margin: EdgeInsets.zero,
       elevation: 0,
-      color: colorScheme.surface,
+      color: colorScheme.surface.withValues(alpha: 0.96),
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.55),
+          color: colorScheme.outlineVariant.withValues(alpha: 0.6),
         ),
       ),
       child: ListTile(
@@ -707,11 +719,11 @@ class _WatchDetailScreenState extends State<WatchDetailScreen> {
     return Card(
       margin: EdgeInsets.zero,
       elevation: 0,
-      color: colorScheme.surface,
+      color: colorScheme.surface.withValues(alpha: 0.96),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.55),
+          color: colorScheme.outlineVariant.withValues(alpha: 0.6),
         ),
       ),
       child: Padding(
@@ -744,77 +756,93 @@ class _WatchDetailScreenState extends State<WatchDetailScreen> {
               ],
             ),
             const SizedBox(height: 10),
-            if (_isEditingCatatan) ...[
-              TextField(
-                controller: _catatanController,
-                autofocus: true,
-                minLines: 5,
-                maxLines: 14,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(
-                  hintText:
-                      'Tulis review panjang, adegan paling ngena, kutipan favorit, atau unek-unek setelah nonton...',
-                  filled: true,
-                  fillColor:
-                      colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: _isSavingCatatan ? null : _cancelEditingCatatan,
-                    child: const Text('Batal'),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton.icon(
-                    onPressed:
-                        _isSavingCatatan ? null : () => _saveCatatan(item),
-                    icon: _isSavingCatatan
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.check_rounded, size: 18),
-                    label: Text(
-                      _isSavingCatatan ? 'Menyimpan...' : 'Simpan Catatan',
-                    ),
-                  ),
-                ],
-              ),
-            ] else if (hasCatatan)
-              SelectableText(
-                item.catatan,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  height: 1.6,
-                ),
-              )
-            else
-              InkWell(
-                onTap: () => _startEditingCatatan(item),
-                borderRadius: BorderRadius.circular(10),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainerHighest
-                        .withValues(alpha: 0.4),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    'Belum ada catatan atau review. Ketuk di sini untuk mulai menulis kesanmu.',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                      fontStyle: FontStyle.italic,
-                    ),
-                  ),
-                ),
-              ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 260),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: _isEditingCatatan
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        TextField(
+                          controller: _catatanController,
+                          autofocus: true,
+                          minLines: 5,
+                          maxLines: 14,
+                          textCapitalization: TextCapitalization.sentences,
+                          decoration: InputDecoration(
+                            hintText:
+                                'Tulis review panjang, adegan paling ngena, kutipan favorit, atau unek-unek setelah nonton...',
+                            filled: true,
+                            fillColor: colorScheme.surfaceContainerHighest
+                                .withValues(alpha: 0.4),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            TextButton(
+                              onPressed: _isSavingCatatan
+                                  ? null
+                                  : _cancelEditingCatatan,
+                              child: const Text('Batal'),
+                            ),
+                            const SizedBox(width: 8),
+                            FilledButton.icon(
+                              onPressed: _isSavingCatatan
+                                  ? null
+                                  : () => _saveCatatan(item),
+                              icon: _isSavingCatatan
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(Icons.check_rounded, size: 18),
+                              label: Text(
+                                _isSavingCatatan
+                                    ? 'Menyimpan...'
+                                    : 'Simpan Catatan',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    )
+                  : hasCatatan
+                      ? SelectableText(
+                          item.catatan,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            height: 1.6,
+                          ),
+                        )
+                      : InkWell(
+                          onTap: () => _startEditingCatatan(item),
+                          borderRadius: BorderRadius.circular(10),
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: colorScheme.surfaceContainerHighest
+                                  .withValues(alpha: 0.4),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              'Belum ada catatan atau review. Ketuk di sini untuk mulai menulis kesanmu.',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                                fontStyle: FontStyle.italic,
+                              ),
+                            ),
+                          ),
+                        ),
+            ),
           ],
         ),
       ),
@@ -825,11 +853,13 @@ class _WatchDetailScreenState extends State<WatchDetailScreen> {
 class _DetailPoster extends StatelessWidget {
   const _DetailPoster({
     required this.item,
+    this.heroTag,
     required this.width,
     required this.height,
   });
 
   final WatchItem item;
+  final String? heroTag;
   final double width;
   final double height;
 
@@ -845,8 +875,8 @@ class _DetailPoster extends StatelessWidget {
               end: Alignment.bottomRight,
               colors: [
                 item.isFilm
-                    ? colorScheme.primary.withValues(alpha: 0.18)
-                    : colorScheme.secondary.withValues(alpha: 0.2),
+                    ? colorScheme.primary.withValues(alpha: 0.2)
+                    : colorScheme.secondary.withValues(alpha: 0.22),
                 colorScheme.surfaceContainerHighest,
               ],
             ),
@@ -860,6 +890,29 @@ class _DetailPoster extends StatelessWidget {
           ),
         );
 
+    Widget posterVisual = (path == null || path.isEmpty)
+        ? fallback()
+        : Image.file(
+            File(path),
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => fallback(),
+          );
+
+    if (heroTag != null) {
+      posterVisual = Hero(
+        tag: heroTag!,
+        flightShuttleBuilder: (_, _, _, _, toHeroContext) {
+          final target = toHeroContext.widget;
+          final inner = target is Hero ? target.child : target;
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: inner,
+          );
+        },
+        child: posterVisual,
+      );
+    }
+
     return Container(
       width: width,
       height: height,
@@ -869,14 +922,15 @@ class _DetailPoster extends StatelessWidget {
         border: Border.all(
           color: colorScheme.outlineVariant.withValues(alpha: 0.6),
         ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.14),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
-      child: (path == null || path.isEmpty)
-          ? fallback()
-          : Image.file(
-              File(path),
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => fallback(),
-            ),
+      child: posterVisual,
     );
   }
 }

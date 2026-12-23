@@ -1,13 +1,16 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/watch_item.dart';
+import 'app_backdrop.dart';
 
 class WatchGridCard extends StatelessWidget {
   const WatchGridCard({
     super.key,
     required this.item,
+    this.heroTag,
     required this.onTap,
     required this.onEdit,
     required this.onToggleFavorite,
@@ -16,6 +19,7 @@ class WatchGridCard extends StatelessWidget {
   });
 
   final WatchItem item;
+  final String? heroTag;
   final VoidCallback onTap;
   final VoidCallback onEdit;
   final VoidCallback onToggleFavorite;
@@ -56,7 +60,7 @@ class WatchGridCard extends StatelessWidget {
 
   Color _statusAccent(ColorScheme colorScheme, bool isDark) {
     return switch (item.status) {
-      'Selesai' => isDark ? const Color(0xFF7BC4A6) : const Color(0xFF337C63),
+      'Selesai' => isDark ? const Color(0xFFE6BD72) : const Color(0xFF9A6A16),
       'Sedang Ditonton' => colorScheme.primary,
       'Ditunda' => colorScheme.secondary,
       _ => colorScheme.onSurfaceVariant,
@@ -70,206 +74,230 @@ class WatchGridCard extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final accent = _statusAccent(colorScheme, isDark);
 
-    return Card(
-      margin: EdgeInsets.zero,
-      elevation: 0,
-      color: colorScheme.surface,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.55),
+    return PressScale(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: isDark
+                  ? Colors.black.withValues(alpha: 0.28)
+                  : const Color(0xFF1F3847).withValues(alpha: 0.08),
+              blurRadius: isDark ? 10 : 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Poster memenuhi sisa tinggi kartu agar rapi di semua ukuran layar.
-          Expanded(
-            child: _buildPosterArea(),
+        child: Card(
+          margin: EdgeInsets.zero,
+          elevation: 0,
+          color: colorScheme.surface,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(
+              color: colorScheme.outlineVariant
+                  .withValues(alpha: isDark ? 0.65 : 0.6),
+            ),
           ),
-          // Area info dikunci tingginya agar baris tombol & progress sejajar rapi.
-          SizedBox(
-            height: 128,
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: onTap,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Poster memenuhi sisa tinggi kartu agar rapi di semua ukuran layar.
+              Expanded(
+                child: _buildPosterArea(),
+              ),
+              // Area info dikunci tingginya agar baris tombol & progress sejajar rapi.
+              SizedBox(
+                height: 128,
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: onTap,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+                      child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                            child: Text(
-                              item.judul,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
-                                height: 1.2,
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  item.judul,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    height: 1.2,
+                                  ),
+                                ),
                               ),
+                              const SizedBox(width: 2),
+                              SizedBox(
+                                width: 24,
+                                height: 24,
+                                child: PopupMenuButton<String>(
+                                  padding: EdgeInsets.zero,
+                                  tooltip: 'Opsi lainnya',
+                                  icon: Icon(
+                                    Icons.more_vert_rounded,
+                                    size: 18,
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                  onSelected: (value) {
+                                    if (value == 'edit') {
+                                      onEdit();
+                                    } else if (value == 'delete') {
+                                      onDelete();
+                                    }
+                                  },
+                                  itemBuilder: (_) => const [
+                                    PopupMenuItem<String>(
+                                      value: 'edit',
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.edit_outlined, size: 18),
+                                          SizedBox(width: 8),
+                                          Text('Edit'),
+                                        ],
+                                      ),
+                                    ),
+                                    PopupMenuItem<String>(
+                                      value: 'delete',
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            Icons.delete_outline_rounded,
+                                            size: 18,
+                                          ),
+                                          SizedBox(width: 8),
+                                          Text('Hapus'),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            _metaLine(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontSize: 11.5,
+                              color: colorScheme.onSurfaceVariant,
                             ),
                           ),
-                          const SizedBox(width: 2),
-                          SizedBox(
-                            width: 24,
-                            height: 24,
-                            child: PopupMenuButton<String>(
-                              padding: EdgeInsets.zero,
-                              tooltip: 'Opsi lainnya',
-                              icon: Icon(
-                                Icons.more_vert_rounded,
-                                size: 18,
-                                color: colorScheme.onSurfaceVariant,
+                          const Spacer(),
+                          if (item.isSerial) ...[
+                            TweenAnimationBuilder<double>(
+                              tween: Tween<double>(
+                                begin: 0,
+                                end: item.progressRatio,
                               ),
-                              onSelected: (value) {
-                                if (value == 'edit') {
-                                  onEdit();
-                                } else if (value == 'delete') {
-                                  onDelete();
-                                }
+                              duration: const Duration(milliseconds: 350),
+                              curve: Curves.easeOutCubic,
+                              builder: (context, value, _) {
+                                return ClipRRect(
+                                  borderRadius: BorderRadius.circular(99),
+                                  child: LinearProgressIndicator(
+                                    value: value,
+                                    minHeight: 5,
+                                    backgroundColor:
+                                        colorScheme.surfaceContainerHighest,
+                                    valueColor:
+                                        AlwaysStoppedAnimation<Color>(accent),
+                                  ),
+                                );
                               },
-                              itemBuilder: (_) => const [
-                                PopupMenuItem<String>(
-                                  value: 'edit',
-                                  child: Row(
-                                    children: [
-                                      Icon(Icons.edit_outlined, size: 18),
-                                      SizedBox(width: 8),
-                                      Text('Edit'),
-                                    ],
+                            ),
+                            const SizedBox(height: 7),
+                          ],
+                          SizedBox(
+                            height: 28,
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    _footerLabel(),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style:
+                                        theme.textTheme.labelSmall?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                      color: colorScheme.onSurfaceVariant,
+                                    ),
                                   ),
                                 ),
-                                PopupMenuItem<String>(
-                                  value: 'delete',
-                                  child: Row(
-                                    children: [
-                                      Icon(
-                                        Icons.delete_outline_rounded,
-                                        size: 18,
+                                const SizedBox(width: 6),
+                                if (_canIncrementEpisode)
+                                  Material(
+                                    color: colorScheme.primary
+                                        .withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(99),
+                                    child: InkWell(
+                                      onTap: () {
+                                        HapticFeedback.selectionClick();
+                                        onIncrementEpisode();
+                                      },
+                                      borderRadius: BorderRadius.circular(99),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 9,
+                                          vertical: 4,
+                                        ),
+                                        child: Text(
+                                          '+1 Ep',
+                                          style: theme.textTheme.labelSmall
+                                              ?.copyWith(
+                                            color: colorScheme.primary,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
                                       ),
-                                      SizedBox(width: 8),
-                                      Text('Hapus'),
-                                    ],
+                                    ),
+                                  )
+                                else
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: accent.withValues(alpha: 0.16),
+                                      borderRadius: BorderRadius.circular(99),
+                                    ),
+                                    child: Text(
+                                      item.status == 'Selesai'
+                                          ? 'Selesai'
+                                          : item.status == 'Sedang Ditonton'
+                                              ? 'Nonton'
+                                              : item.status == 'Ingin Ditonton'
+                                                  ? 'Rencana'
+                                                  : 'Ditunda',
+                                      style:
+                                          theme.textTheme.labelSmall?.copyWith(
+                                        fontSize: 10.5,
+                                        color: accent,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
                                   ),
-                                ),
                               ],
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 3),
-                      Text(
-                        _metaLine(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 11.5,
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      const Spacer(),
-                      if (item.isSerial) ...[
-                        TweenAnimationBuilder<double>(
-                          tween:
-                              Tween<double>(begin: 0, end: item.progressRatio),
-                          duration: const Duration(milliseconds: 350),
-                          curve: Curves.easeOutCubic,
-                          builder: (context, value, _) {
-                            return ClipRRect(
-                              borderRadius: BorderRadius.circular(99),
-                              child: LinearProgressIndicator(
-                                value: value,
-                                minHeight: 5,
-                                backgroundColor:
-                                    colorScheme.surfaceContainerHighest,
-                                valueColor:
-                                    AlwaysStoppedAnimation<Color>(accent),
-                              ),
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 7),
-                      ],
-                      SizedBox(
-                        height: 28,
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                _footerLabel(),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            if (_canIncrementEpisode)
-                              Material(
-                                color:
-                                    colorScheme.primary.withValues(alpha: 0.13),
-                                borderRadius: BorderRadius.circular(99),
-                                child: InkWell(
-                                  onTap: onIncrementEpisode,
-                                  borderRadius: BorderRadius.circular(99),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 9,
-                                      vertical: 4,
-                                    ),
-                                    child: Text(
-                                      '+1 Ep',
-                                      style:
-                                          theme.textTheme.labelSmall?.copyWith(
-                                        color: colorScheme.primary,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              )
-                            else
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: accent.withValues(alpha: 0.14),
-                                  borderRadius: BorderRadius.circular(99),
-                                ),
-                                child: Text(
-                                  item.status == 'Selesai'
-                                      ? 'Selesai'
-                                      : item.status == 'Sedang Ditonton'
-                                          ? 'Nonton'
-                                          : item.status == 'Ingin Ditonton'
-                                              ? 'Rencana'
-                                              : 'Ditunda',
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    fontSize: 10.5,
-                                    color: accent,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -277,17 +305,33 @@ class WatchGridCard extends StatelessWidget {
   Widget _buildPosterArea() {
     final path = item.posterPath;
 
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        if (path == null || path.isEmpty)
-          _PosterFallback(item: item)
-        else
-          Image.file(
+    Widget posterVisual = (path == null || path.isEmpty)
+        ? _PosterFallback(item: item)
+        : Image.file(
             File(path),
             fit: BoxFit.cover,
             errorBuilder: (_, _, _) => _PosterFallback(item: item),
-          ),
+          );
+
+    if (heroTag != null) {
+      posterVisual = Hero(
+        tag: heroTag!,
+        flightShuttleBuilder: (_, _, _, _, toHeroContext) {
+          final target = toHeroContext.widget;
+          final inner = target is Hero ? target.child : target;
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: inner,
+          );
+        },
+        child: posterVisual,
+      );
+    }
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        posterVisual,
         // Gradasi tipis di atas supaya badge rating & tombol hati selalu terbaca.
         Positioned(
           top: 0,
@@ -356,7 +400,10 @@ class WatchGridCard extends StatelessWidget {
             color: Colors.black.withValues(alpha: 0.45),
             shape: const CircleBorder(),
             child: InkWell(
-              onTap: onToggleFavorite,
+              onTap: () {
+                HapticFeedback.lightImpact();
+                onToggleFavorite();
+              },
               customBorder: const CircleBorder(),
               child: Padding(
                 padding: const EdgeInsets.all(6),
@@ -371,7 +418,7 @@ class WatchGridCard extends StatelessWidget {
                     key: ValueKey<bool>(item.isFavorite),
                     size: 18,
                     color: item.isFavorite
-                        ? const Color(0xFFFF7A6B)
+                        ? const Color(0xFFFF8375)
                         : Colors.white,
                   ),
                 ),
@@ -393,8 +440,8 @@ class _PosterFallback extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final startColor = item.isFilm
-        ? colorScheme.primary.withValues(alpha: 0.16)
-        : colorScheme.secondary.withValues(alpha: 0.18);
+        ? colorScheme.primary.withValues(alpha: 0.20)
+        : colorScheme.secondary.withValues(alpha: 0.22);
     final endColor = colorScheme.surfaceContainerHighest;
 
     return DecoratedBox(
@@ -409,7 +456,7 @@ class _PosterFallback extends StatelessWidget {
         child: Icon(
           item.isFilm ? Icons.movie_outlined : Icons.tv_outlined,
           size: 38,
-          color: colorScheme.onSurfaceVariant.withValues(alpha: 0.65),
+          color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
         ),
       ),
     );

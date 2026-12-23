@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../models/watch_item.dart';
 import '../viewmodels/watch_viewmodel.dart';
+import '../widgets/app_backdrop.dart';
 import '../widgets/watch_grid_card.dart';
 import 'add_watch_screen.dart';
 import 'stats_screen.dart';
@@ -25,7 +27,14 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
+  void _selectTab(int index) {
+    if (_selectedIndex == index) return;
+    HapticFeedback.selectionClick();
+    setState(() => _selectedIndex = index);
+  }
+
   Future<void> _openAddScreen() async {
+    HapticFeedback.selectionClick();
     final added = await Navigator.push<bool>(
       context,
       MaterialPageRoute(builder: (_) => const AddWatchScreen()),
@@ -38,14 +47,14 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _openDetailScreen(WatchItem item) async {
+  Future<void> _openDetailScreen(WatchItem item, {String? heroTag}) async {
     final id = item.id;
     if (id == null) return;
 
     final result = await Navigator.push<String>(
       context,
       MaterialPageRoute(
-        builder: (_) => WatchDetailScreen(itemId: id),
+        builder: (_) => WatchDetailScreen(itemId: id, heroTag: heroTag),
       ),
     );
 
@@ -72,6 +81,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _openFilterSheet() {
+    HapticFeedback.selectionClick();
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -187,18 +197,42 @@ class _HomeScreenState extends State<HomeScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isTablet = constraints.maxWidth >= 600;
-        final content = _buildTabContent(context, viewModel, isTablet: isTablet);
+        final animatedContent = AnimatedSwitcher(
+          duration: const Duration(milliseconds: 250),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          transitionBuilder: (child, animation) {
+            return FadeTransition(
+              opacity: animation,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0, 0.025),
+                  end: Offset.zero,
+                ).animate(animation),
+                child: child,
+              ),
+            );
+          },
+          child: KeyedSubtree(
+            key: ValueKey<int>(_selectedIndex),
+            child: _buildTabContent(context, viewModel, isTablet: isTablet),
+          ),
+        );
 
         return Scaffold(
           appBar: AppBar(
-            title: Text(
-              _appBarTitle(),
-              style: const TextStyle(fontWeight: FontWeight.w800),
+            title: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              child: Text(
+                _appBarTitle(),
+                key: ValueKey<int>(_selectedIndex),
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
             ),
             actions: [
               if (_selectedIndex != 2)
                 Padding(
-                  padding: const EdgeInsets.only(right: 16),
+                  padding: const EdgeInsets.only(right: 4),
                   child: Center(
                     child: Text(
                       _appBarCountText(viewModel),
@@ -209,49 +243,69 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ),
+              IconButton(
+                tooltip: viewModel.isDarkMode
+                    ? 'Ganti ke tema terang'
+                    : 'Ganti ke tema gelap biru laut',
+                onPressed: () {
+                  HapticFeedback.selectionClick();
+                  context.read<WatchViewModel>().toggleTheme();
+                },
+                icon: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 280),
+                  transitionBuilder: (child, animation) => RotationTransition(
+                    turns: Tween<double>(begin: 0.72, end: 1.0)
+                        .animate(animation),
+                    child: FadeTransition(opacity: animation, child: child),
+                  ),
+                  child: Icon(
+                    viewModel.isDarkMode
+                        ? Icons.light_mode_rounded
+                        : Icons.dark_mode_rounded,
+                    key: ValueKey<bool>(viewModel.isDarkMode),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
             ],
           ),
-          body: isTablet
-              ? Row(
-                  children: [
-                    NavigationRail(
-                      selectedIndex: _selectedIndex,
-                      onDestinationSelected: (index) {
-                        setState(() => _selectedIndex = index);
-                      },
-                      labelType: NavigationRailLabelType.all,
-                      backgroundColor:
-                          Theme.of(context).scaffoldBackgroundColor,
-                      destinations: const [
-                        NavigationRailDestination(
-                          icon: Icon(Icons.video_library_outlined),
-                          selectedIcon: Icon(Icons.video_library_rounded),
-                          label: Text('Beranda'),
-                        ),
-                        NavigationRailDestination(
-                          icon: Icon(Icons.favorite_border_rounded),
-                          selectedIcon: Icon(Icons.favorite_rounded),
-                          label: Text('Favorit'),
-                        ),
-                        NavigationRailDestination(
-                          icon: Icon(Icons.bar_chart_outlined),
-                          selectedIcon: Icon(Icons.bar_chart_rounded),
-                          label: Text('Rekap'),
-                        ),
-                      ],
-                    ),
-                    const VerticalDivider(width: 1, thickness: 1),
-                    Expanded(child: content),
-                  ],
-                )
-              : content,
+          body: AppBackdrop(
+            child: isTablet
+                ? Row(
+                    children: [
+                      NavigationRail(
+                        selectedIndex: _selectedIndex,
+                        onDestinationSelected: _selectTab,
+                        labelType: NavigationRailLabelType.all,
+                        destinations: const [
+                          NavigationRailDestination(
+                            icon: Icon(Icons.video_library_outlined),
+                            selectedIcon: Icon(Icons.video_library_rounded),
+                            label: Text('Beranda'),
+                          ),
+                          NavigationRailDestination(
+                            icon: Icon(Icons.favorite_border_rounded),
+                            selectedIcon: Icon(Icons.favorite_rounded),
+                            label: Text('Favorit'),
+                          ),
+                          NavigationRailDestination(
+                            icon: Icon(Icons.bar_chart_outlined),
+                            selectedIcon: Icon(Icons.bar_chart_rounded),
+                            label: Text('Rekap'),
+                          ),
+                        ],
+                      ),
+                      const VerticalDivider(width: 1, thickness: 1),
+                      Expanded(child: animatedContent),
+                    ],
+                  )
+                : animatedContent,
+          ),
           bottomNavigationBar: isTablet
               ? null
               : NavigationBar(
                   selectedIndex: _selectedIndex,
-                  onDestinationSelected: (index) {
-                    setState(() => _selectedIndex = index);
-                  },
+                  onDestinationSelected: _selectTab,
                   destinations: const [
                     NavigationDestination(
                       icon: Icon(Icons.video_library_outlined),
@@ -270,13 +324,23 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ],
                 ),
-          floatingActionButton: _selectedIndex == 2
-              ? null
-              : FloatingActionButton.extended(
-                  onPressed: _openAddScreen,
-                  icon: const Icon(Icons.add_rounded),
-                  label: const Text('Tambah'),
-                ),
+          floatingActionButton: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            switchInCurve: Curves.easeOutBack,
+            switchOutCurve: Curves.easeInCubic,
+            transitionBuilder: (child, animation) => ScaleTransition(
+              scale: animation,
+              child: FadeTransition(opacity: animation, child: child),
+            ),
+            child: _selectedIndex == 2
+                ? const SizedBox.shrink(key: ValueKey('fab-hidden'))
+                : FloatingActionButton.extended(
+                    key: const ValueKey('fab-add'),
+                    onPressed: _openAddScreen,
+                    icon: const Icon(Icons.add_rounded),
+                    label: const Text('Tambah'),
+                  ),
+          ),
         );
       },
     );
@@ -337,7 +401,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 Icon(
                   Icons.favorite_border_rounded,
                   size: 52,
-                  color: colorScheme.primary.withValues(alpha: 0.75),
+                  color: colorScheme.primary.withValues(alpha: 0.78),
                 ),
                 const SizedBox(height: 14),
                 Text(
@@ -363,6 +427,7 @@ class _HomeScreenState extends State<HomeScreen> {
         items: favorites,
         isTablet: isTablet,
         topPadding: 8,
+        heroPrefix: 'fav',
       );
     }
 
@@ -377,7 +442,7 @@ class _HomeScreenState extends State<HomeScreen> {
               Icon(
                 Icons.video_library_outlined,
                 size: 52,
-                color: colorScheme.primary.withValues(alpha: 0.75),
+                color: colorScheme.primary.withValues(alpha: 0.78),
               ),
               const SizedBox(height: 14),
               Text(
@@ -428,54 +493,75 @@ class _HomeScreenState extends State<HomeScreen> {
             onOpenFilter: _openFilterSheet,
           ),
         ),
-        if (showActiveBar)
-          _ActiveFilterBar(
-            viewModel: viewModel,
-            padding: EdgeInsets.fromLTRB(hPadding, 0, hPadding, 8),
-          ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: showActiveBar
+              ? _ActiveFilterBar(
+                  viewModel: viewModel,
+                  padding: EdgeInsets.fromLTRB(hPadding, 0, hPadding, 8),
+                )
+              : const SizedBox.shrink(),
+        ),
         Expanded(
-          child: filtered.isEmpty
-              ? Center(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(28),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.search_off_rounded,
-                          size: 48,
-                          color: colorScheme.primary.withValues(alpha: 0.72),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'Tidak ada tontonan yang cocok',
-                          style: Theme.of(context).textTheme.titleMedium,
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Coba ubah kata kunci pencarian atau longgarkan kombinasi filter.',
-                          style:
-                              Theme.of(context).textTheme.bodyMedium?.copyWith(
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            child: filtered.isEmpty
+                ? KeyedSubtree(
+                    key: const ValueKey('home-empty'),
+                    child: Center(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(28),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.search_off_rounded,
+                              size: 48,
+                              color:
+                                  colorScheme.primary.withValues(alpha: 0.72),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              'Tidak ada tontonan yang cocok',
+                              style: Theme.of(context).textTheme.titleMedium,
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Coba ubah kata kunci pencarian atau longgarkan kombinasi filter.',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.copyWith(
                                     color: colorScheme.onSurfaceVariant,
                                   ),
-                          textAlign: TextAlign.center,
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 16),
+                            OutlinedButton.icon(
+                              onPressed: _resetSearchAndFilters,
+                              icon: const Icon(Icons.refresh_rounded, size: 18),
+                              label: const Text('Reset pencarian & filter'),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 16),
-                        OutlinedButton.icon(
-                          onPressed: _resetSearchAndFilters,
-                          icon: const Icon(Icons.refresh_rounded, size: 18),
-                          label: const Text('Reset pencarian & filter'),
-                        ),
-                      ],
+                      ),
+                    ),
+                  )
+                : KeyedSubtree(
+                    key: const ValueKey('home-grid'),
+                    child: _buildWatchGrid(
+                      items: filtered,
+                      isTablet: isTablet,
+                      topPadding: 2,
+                      heroPrefix: 'home',
                     ),
                   ),
-                )
-              : _buildWatchGrid(
-                  items: filtered,
-                  isTablet: isTablet,
-                  topPadding: 2,
-                ),
+          ),
         ),
       ],
     );
@@ -485,6 +571,7 @@ class _HomeScreenState extends State<HomeScreen> {
     required List<WatchItem> items,
     required bool isTablet,
     required double topPadding,
+    required String heroPrefix,
   }) {
     return LayoutBuilder(
       builder: (context, gridConstraints) {
@@ -519,13 +606,20 @@ class _HomeScreenState extends State<HomeScreen> {
                 delegate: SliverChildBuilderDelegate(
                   (context, index) {
                     final item = items[index];
-                    return WatchGridCard(
-                      item: item,
-                      onTap: () => _openDetailScreen(item),
-                      onEdit: () => _openEditScreen(item),
-                      onToggleFavorite: () => _handleToggleFavorite(item),
-                      onIncrementEpisode: () => _handleIncrementEpisode(item),
-                      onDelete: () => _confirmDelete(item),
+                    final heroTag = item.id == null
+                        ? null
+                        : '$heroPrefix-poster-${item.id}';
+                    return StaggeredEntrance(
+                      index: index,
+                      child: WatchGridCard(
+                        item: item,
+                        heroTag: heroTag,
+                        onTap: () => _openDetailScreen(item, heroTag: heroTag),
+                        onEdit: () => _openEditScreen(item),
+                        onToggleFavorite: () => _handleToggleFavorite(item),
+                        onIncrementEpisode: () => _handleIncrementEpisode(item),
+                        onDelete: () => _confirmDelete(item),
+                      ),
                     );
                   },
                   childCount: items.length,
@@ -537,7 +631,6 @@ class _HomeScreenState extends State<HomeScreen> {
       },
     );
   }
-  
 }
 
 class _SearchAndFilterBar extends StatelessWidget {
@@ -565,7 +658,7 @@ class _SearchAndFilterBar extends StatelessWidget {
     final hasAnyActive = activeFilterCount > 0 || hasCustomSort;
 
     final borderSide = BorderSide(
-      color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+      color: colorScheme.outlineVariant.withValues(alpha: 0.65),
     );
 
     return Row(
@@ -579,7 +672,7 @@ class _SearchAndFilterBar extends StatelessWidget {
               hintText: 'Cari judul atau catatan...',
               isDense: true,
               filled: true,
-              fillColor: colorScheme.surface,
+              fillColor: colorScheme.surface.withValues(alpha: 0.94),
               prefixIcon: const Icon(Icons.search_rounded, size: 20),
               suffixIcon: hasQuery
                   ? IconButton(
@@ -613,8 +706,8 @@ class _SearchAndFilterBar extends StatelessWidget {
             onPressed: onOpenFilter,
             style: IconButton.styleFrom(
               backgroundColor: hasAnyActive
-                  ? colorScheme.primary.withValues(alpha: 0.16)
-                  : colorScheme.surface,
+                  ? colorScheme.primary.withValues(alpha: 0.18)
+                  : colorScheme.surface.withValues(alpha: 0.94),
               foregroundColor: hasAnyActive
                   ? colorScheme.primary
                   : colorScheme.onSurfaceVariant,
@@ -975,10 +1068,10 @@ class _StatPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
-        color: colorScheme.surface,
+        color: colorScheme.surface.withValues(alpha: 0.92),
         borderRadius: BorderRadius.circular(99),
         border: Border.all(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+          color: colorScheme.outlineVariant.withValues(alpha: 0.65),
         ),
       ),
       child: Row(

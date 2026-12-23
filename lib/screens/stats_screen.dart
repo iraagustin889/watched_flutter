@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -43,6 +44,7 @@ class _StatsScreenState extends State<StatsScreen> {
   void _stepYear(int delta) {
     final next = _selectedYear + delta;
     if (next < _minYear || next > _maxYear) return;
+    HapticFeedback.selectionClick();
     setState(() {
       _selectedYear = next;
       _showAllPeriodItems = false;
@@ -60,6 +62,7 @@ class _StatsScreenState extends State<StatsScreen> {
       year++;
     }
     if (year < _minYear || year > _maxYear) return;
+    HapticFeedback.selectionClick();
     setState(() {
       _selectedYear = year;
       _selectedMonth = month;
@@ -275,14 +278,14 @@ class _StatsScreenState extends State<StatsScreen> {
     );
   }
 
-  Future<void> _openDetail(WatchItem item) async {
+  Future<void> _openDetail(WatchItem item, {String? heroTag}) async {
     final id = item.id;
     if (id == null) return;
 
     final result = await Navigator.push<String>(
       context,
       MaterialPageRoute(
-        builder: (_) => WatchDetailScreen(itemId: id),
+        builder: (_) => WatchDetailScreen(itemId: id, heroTag: heroTag),
       ),
     );
 
@@ -294,6 +297,7 @@ class _StatsScreenState extends State<StatsScreen> {
   }
 
   void _jumpToMonth(int year, int month) {
+    HapticFeedback.selectionClick();
     setState(() {
       _mode = StatsPeriodMode.bulan;
       _selectedYear = year;
@@ -363,6 +367,9 @@ class _StatsScreenState extends State<StatsScreen> {
             ? (maxWidth - 820) / 2
             : (maxWidth >= 600 ? 24.0 : 14.0);
 
+        final statsContentKey =
+            '${_mode.name}-${stats.periodLabel}-${stats.totalCount == 0}';
+
         return ListView(
           padding: EdgeInsets.fromLTRB(
             horizontalPadding,
@@ -375,71 +382,85 @@ class _StatsScreenState extends State<StatsScreen> {
             const SizedBox(height: 10),
             _CollectionStatusStrip(stats: stats),
             const SizedBox(height: 14),
-            if (stats.totalCount == 0)
-              _buildEmptyPeriodCard(context, stats)
-            else ...[
-              _buildMetricCards(
-                context,
-                stats,
-                fourInRow: isFourMetricRow,
-              ),
-              const SizedBox(height: 14),
-              _FilmVsSerialCard(stats: stats),
-              if (stats.chartBuckets.isNotEmpty) ...[
-                const SizedBox(height: 14),
-                _ActivityBarChartCard(
-                  stats: stats,
-                  onSelectMonth: _jumpToMonth,
-                ),
-              ],
-              const SizedBox(height: 14),
-              if (isTwoColumnBreakdown)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 240),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              child: KeyedSubtree(
+                key: ValueKey<String>(statsContentKey),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child: _RankedBreakdownCard(
-                        title: 'Top Genre',
-                        icon: Icons.local_offer_outlined,
-                        emptyText: 'Belum ada genre di periode ini.',
-                        items: stats.topGenres,
-                        total: stats.totalCount,
-                        barColor: colorScheme.secondary,
+                    if (stats.totalCount == 0)
+                      _buildEmptyPeriodCard(context, stats)
+                    else ...[
+                      _buildMetricCards(
+                        context,
+                        stats,
+                        fourInRow: isFourMetricRow,
                       ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: _RankedBreakdownCard(
-                        title: 'Asal Tontonan',
-                        icon: Icons.public_rounded,
-                        emptyText: 'Belum ada data asal di periode ini.',
-                        items: stats.originCounts,
-                        total: stats.totalCount,
-                        barColor: colorScheme.primary,
-                      ),
-                    ),
+                      const SizedBox(height: 14),
+                      _FilmVsSerialCard(stats: stats),
+                      if (stats.chartBuckets.isNotEmpty) ...[
+                        const SizedBox(height: 14),
+                        _ActivityBarChartCard(
+                          stats: stats,
+                          onSelectMonth: _jumpToMonth,
+                        ),
+                      ],
+                      const SizedBox(height: 14),
+                      if (isTwoColumnBreakdown)
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: _RankedBreakdownCard(
+                                title: 'Top Genre',
+                                icon: Icons.local_offer_outlined,
+                                emptyText: 'Belum ada genre di periode ini.',
+                                items: stats.topGenres,
+                                total: stats.totalCount,
+                                barColor: colorScheme.secondary,
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: _RankedBreakdownCard(
+                                title: 'Asal Tontonan',
+                                icon: Icons.public_rounded,
+                                emptyText:
+                                    'Belum ada data asal di periode ini.',
+                                items: stats.originCounts,
+                                total: stats.totalCount,
+                                barColor: colorScheme.primary,
+                              ),
+                            ),
+                          ],
+                        )
+                      else ...[
+                        _RankedBreakdownCard(
+                          title: 'Top Genre',
+                          icon: Icons.local_offer_outlined,
+                          emptyText: 'Belum ada genre di periode ini.',
+                          items: stats.topGenres,
+                          total: stats.totalCount,
+                          barColor: colorScheme.secondary,
+                        ),
+                        const SizedBox(height: 14),
+                        _RankedBreakdownCard(
+                          title: 'Asal Tontonan',
+                          icon: Icons.public_rounded,
+                          emptyText: 'Belum ada data asal di periode ini.',
+                          items: stats.originCounts,
+                          total: stats.totalCount,
+                          barColor: colorScheme.primary,
+                        ),
+                      ],
+                    ],
                   ],
-                )
-              else ...[
-                _RankedBreakdownCard(
-                  title: 'Top Genre',
-                  icon: Icons.local_offer_outlined,
-                  emptyText: 'Belum ada genre di periode ini.',
-                  items: stats.topGenres,
-                  total: stats.totalCount,
-                  barColor: colorScheme.secondary,
                 ),
-                const SizedBox(height: 14),
-                _RankedBreakdownCard(
-                  title: 'Asal Tontonan',
-                  icon: Icons.public_rounded,
-                  emptyText: 'Belum ada data asal di periode ini.',
-                  items: stats.originCounts,
-                  total: stats.totalCount,
-                  barColor: colorScheme.primary,
-                ),
-              ],
-            ],
+              ),
+            ),
             if (stats.undatedCompletedItems.isNotEmpty) ...[
               const SizedBox(height: 14),
               _buildUndatedSection(context, stats),
@@ -461,11 +482,11 @@ class _StatsScreenState extends State<StatsScreen> {
     return Card(
       margin: EdgeInsets.zero,
       elevation: 0,
-      color: colorScheme.surface,
+      color: colorScheme.surface.withValues(alpha: 0.96),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.55),
+          color: colorScheme.outlineVariant.withValues(alpha: 0.6),
         ),
       ),
       child: Padding(
@@ -493,6 +514,7 @@ class _StatsScreenState extends State<StatsScreen> {
                   .toList(),
               selected: {_mode},
               onSelectionChanged: (selection) {
+                HapticFeedback.selectionClick();
                 setState(() {
                   _mode = selection.first;
                   _showAllPeriodItems = false;
@@ -592,11 +614,11 @@ class _StatsScreenState extends State<StatsScreen> {
     return Card(
       margin: EdgeInsets.zero,
       elevation: 0,
-      color: colorScheme.surface,
+      color: colorScheme.surface.withValues(alpha: 0.96),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.55),
+          color: colorScheme.outlineVariant.withValues(alpha: 0.6),
         ),
       ),
       child: Padding(
@@ -712,11 +734,11 @@ class _StatsScreenState extends State<StatsScreen> {
     return Card(
       margin: EdgeInsets.zero,
       elevation: 0,
-      color: colorScheme.secondary.withValues(alpha: 0.08),
+      color: colorScheme.secondary.withValues(alpha: 0.11),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-          color: colorScheme.secondary.withValues(alpha: 0.35),
+          color: colorScheme.secondary.withValues(alpha: 0.4),
         ),
       ),
       child: Padding(
@@ -753,7 +775,15 @@ class _StatsScreenState extends State<StatsScreen> {
             for (var i = 0; i < displayed.length; i++) ...[
               _StatsItemRow(
                 item: displayed[i],
-                onTap: () => _openDetail(displayed[i]),
+                heroTag: displayed[i].id == null
+                    ? null
+                    : 'stats-undated-${displayed[i].id}',
+                onTap: () => _openDetail(
+                  displayed[i],
+                  heroTag: displayed[i].id == null
+                      ? null
+                      : 'stats-undated-${displayed[i].id}',
+                ),
                 onEditDate: () => _editCompletedDate(displayed[i]),
               ),
               if (i < displayed.length - 1) const Divider(height: 12),
@@ -786,11 +816,11 @@ class _StatsScreenState extends State<StatsScreen> {
     return Card(
       margin: EdgeInsets.zero,
       elevation: 0,
-      color: colorScheme.surface,
+      color: colorScheme.surface.withValues(alpha: 0.96),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.55),
+          color: colorScheme.outlineVariant.withValues(alpha: 0.6),
         ),
       ),
       child: Padding(
@@ -827,7 +857,15 @@ class _StatsScreenState extends State<StatsScreen> {
             for (var i = 0; i < displayed.length; i++) ...[
               _StatsItemRow(
                 item: displayed[i],
-                onTap: () => _openDetail(displayed[i]),
+                heroTag: displayed[i].id == null
+                    ? null
+                    : 'stats-period-${displayed[i].id}',
+                onTap: () => _openDetail(
+                  displayed[i],
+                  heroTag: displayed[i].id == null
+                      ? null
+                      : 'stats-period-${displayed[i].id}',
+                ),
                 onEditDate: () => _editCompletedDate(displayed[i]),
               ),
               if (i < displayed.length - 1) const Divider(height: 12),
@@ -867,10 +905,10 @@ class _CollectionStatusStrip extends StatelessWidget {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: colorScheme.surface,
+          color: colorScheme.surface.withValues(alpha: 0.92),
           borderRadius: BorderRadius.circular(99),
           border: Border.all(
-            color: colorScheme.outlineVariant.withValues(alpha: 0.55),
+            color: colorScheme.outlineVariant.withValues(alpha: 0.6),
           ),
         ),
         child: Row(
@@ -937,11 +975,11 @@ class _MetricCard extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       elevation: 0,
-      color: colorScheme.surface,
+      color: colorScheme.surface.withValues(alpha: 0.96),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.55),
+          color: colorScheme.outlineVariant.withValues(alpha: 0.6),
         ),
       ),
       child: Padding(
@@ -1010,11 +1048,11 @@ class _FilmVsSerialCard extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       elevation: 0,
-      color: colorScheme.surface,
+      color: colorScheme.surface.withValues(alpha: 0.96),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.55),
+          color: colorScheme.outlineVariant.withValues(alpha: 0.6),
         ),
       ),
       child: Padding(
@@ -1254,11 +1292,11 @@ class _ActivityBarChartCard extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       elevation: 0,
-      color: colorScheme.surface,
+      color: colorScheme.surface.withValues(alpha: 0.96),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.55),
+          color: colorScheme.outlineVariant.withValues(alpha: 0.6),
         ),
       ),
       child: Padding(
@@ -1378,11 +1416,11 @@ class _RankedBreakdownCard extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       elevation: 0,
-      color: colorScheme.surface,
+      color: colorScheme.surface.withValues(alpha: 0.96),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.55),
+          color: colorScheme.outlineVariant.withValues(alpha: 0.6),
         ),
       ),
       child: Padding(
@@ -1499,11 +1537,13 @@ class _RankedRow extends StatelessWidget {
 class _StatsItemRow extends StatelessWidget {
   const _StatsItemRow({
     required this.item,
+    this.heroTag,
     required this.onTap,
     required this.onEditDate,
   });
 
   final WatchItem item;
+  final String? heroTag;
   final VoidCallback onTap;
   final VoidCallback onEditDate;
 
@@ -1530,7 +1570,7 @@ class _StatsItemRow extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            _MiniPoster(item: item),
+            _MiniPoster(item: item, heroTag: heroTag),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -1565,8 +1605,8 @@ class _StatsItemRow extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: hasDate
-                            ? colorScheme.primary.withValues(alpha: 0.11)
-                            : colorScheme.secondary.withValues(alpha: 0.16),
+                            ? colorScheme.primary.withValues(alpha: 0.13)
+                            : colorScheme.secondary.withValues(alpha: 0.18),
                         borderRadius: BorderRadius.circular(99),
                       ),
                       child: Row(
@@ -1610,9 +1650,13 @@ class _StatsItemRow extends StatelessWidget {
 }
 
 class _MiniPoster extends StatelessWidget {
-  const _MiniPoster({required this.item});
+  const _MiniPoster({
+    required this.item,
+    this.heroTag,
+  });
 
   final WatchItem item;
+  final String? heroTag;
 
   @override
   Widget build(BuildContext context) {
@@ -1630,17 +1674,34 @@ class _MiniPoster extends StatelessWidget {
           ),
         );
 
+    Widget visual = (path == null || path.isEmpty)
+        ? fallback()
+        : Image.file(
+            File(path),
+            width: 44,
+            height: 62,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => fallback(),
+          );
+
+    if (heroTag != null) {
+      visual = Hero(
+        tag: heroTag!,
+        flightShuttleBuilder: (_, _, _, _, toHeroContext) {
+          final target = toHeroContext.widget;
+          final inner = target is Hero ? target.child : target;
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: inner,
+          );
+        },
+        child: visual,
+      );
+    }
+
     return ClipRRect(
       borderRadius: BorderRadius.circular(8),
-      child: (path == null || path.isEmpty)
-          ? fallback()
-          : Image.file(
-              File(path),
-              width: 44,
-              height: 62,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => fallback(),
-            ),
+      child: visual,
     );
   }
 }

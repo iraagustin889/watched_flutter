@@ -1,5 +1,10 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import '../models/watch_item.dart';
 import '../repositories/watch_repository.dart';
@@ -24,6 +29,9 @@ class WatchViewModel extends ChangeNotifier {
   bool _isLoading = false;
   String? _errorMessage;
 
+  // Tema default terang dan diatur manual dari dalam aplikasi.
+  bool _isDarkMode = false;
+
   String _searchQuery = '';
   String? _selectedMediaType;
   String? _selectedStatus;
@@ -36,6 +44,7 @@ class WatchViewModel extends ChangeNotifier {
       List.unmodifiable(_items.where((item) => item.isFavorite));
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
+  bool get isDarkMode => _isDarkMode;
 
   String get searchQuery => _searchQuery;
   String? get selectedMediaType => _selectedMediaType;
@@ -62,6 +71,40 @@ class WatchViewModel extends ChangeNotifier {
     if (_selectedOrigin != null) count++;
     count += _selectedGenres.length;
     return count;
+  }
+
+  Future<File> _getSettingsFile() async {
+    final dir = await getApplicationDocumentsDirectory();
+    return File(p.join(dir.path, 'app_settings.json'));
+  }
+
+  Future<void> loadThemePreference() async {
+    try {
+      final file = await _getSettingsFile();
+      if (!await file.exists()) return;
+      final content = await file.readAsString();
+      final data = jsonDecode(content);
+      if (data is Map<String, dynamic> && data['isDarkMode'] is bool) {
+        final saved = data['isDarkMode'] as bool;
+        if (saved != _isDarkMode) {
+          _isDarkMode = saved;
+          notifyListeners();
+        }
+      }
+    } catch (_) {
+      // Tetap pakai tema terang bawaan jika file pengaturan belum ada / gagal dibaca.
+    }
+  }
+
+  Future<void> toggleTheme() async {
+    _isDarkMode = !_isDarkMode;
+    notifyListeners();
+    try {
+      final file = await _getSettingsFile();
+      await file.writeAsString(jsonEncode({'isDarkMode': _isDarkMode}));
+    } catch (_) {
+      // Pilihan tema tetap berlaku selama sesi berjalan.
+    }
   }
 
   /// Mencari item terbaru di memori berdasarkan id untuk halaman Detail.
